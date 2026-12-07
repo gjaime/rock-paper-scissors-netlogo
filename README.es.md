@@ -216,6 +216,30 @@ Para regenerar el resumen sin volver a simular:
 .venv/bin/python -m analysis.analyze_extended_batch runs/extended-suite-TIMESTAMP
 ```
 
+**Estudio aleatorio comparable y reporte final de las curvas de caída**
+
+Para añadir **300 corridas aleatorias por combinación** (1,200 nuevas), conservando como control separado una suite de 100 corridas por combinación en clusters:
+
+```sh
+.venv/bin/python -m scripts.run_extended_batch --runs 300 --layout random --max-steps 60000 \
+  --reference-suite runs/extended-suite-CLUSTER-TIMESTAMP \
+  --share-with runs/extended-suite-CLUSTER-TIMESTAMP --workspace-budget 8
+```
+
+`--reference-suite` conserva el universo real de cada referencia (159 × 159 para RPSLS y 295 × 295 para RPS-15), así como población y densidad; cambia solo la ubicación inicial. Las nuevas semillas son distintas dentro de la suite y respecto a todas las de referencia. Este universo aleatorio de RPS-15 es mayor que su tamaño automático habitual. `--share-with` reserva capacidad para la suite activa; las nuevas combinaciones comienzan cuando hay recursos y registran sus hilos antes de empezar. El estudio suma 1,600 corridas en ocho grupos: 100 en clusters y 300 aleatorias por variante y modo.
+
+Al terminar la simulación y validación, el ejecutor utiliza el código de análisis archivado para generar `analysis/study-report/REPORT.es.md`, `REPORT.md`, `study-report.json`, comparaciones de resultados y figuras PNG/PDF. Para **cada corrida de aniquilación** ajusta el total y cada especie con modelos exponencial, hiperbólico y logístico decreciente. Guarda parámetros absolutos y normalizados, RMSE, R², AICc descriptivo, correlación residual, estado del ajuste y modelo descriptivo preferido. Marca curvas constantes o con caída insuficiente; una inflexión logística no observada no se considera un parámetro identificado.
+
+Los ajustes comparten ventana observada y malla de muestreo dentro de cada variante. Los umbrales poblacionales y plateaus utilizan todos los pasos originales y conservan la censura. Se comparan parámetros de la misma familia de curva entre ubicaciones, con 2,000 remuestreos bootstrap de corridas independientes y pruebas de distribución Mann–Whitney corregidas con Holm en familias separadas para total/especies. Se distingue la variabilidad entre corridas de la incertidumbre de una trayectoria; no detectar diferencias no demuestra equivalencia. Comparar causalmente variantes sigue limitado por sus diferentes poblaciones totales y densidades.
+
+Una suite interrumpida se reanuda con `python -m scripts.run_extended_batch --resume runs/SUITE`. Se conservan los tríos CSV completos y las semillas originales; las corridas faltantes utilizan copias de los modelos con solo las semillas pendientes. Los archivos parciales se trasladan a `interrupted/`, conservando modelos, tablas y logs originales. Cada recuperación registra el código del controlador y los hashes de entrada. Utiliza un gestor de procesos persistente para corridas desatendidas; se rechaza reanudar un ejecutor que siga activo.
+
+Para regenerar el reporte comparativo de suites terminadas:
+
+```sh
+.venv/bin/python -m analysis.report_extended_study runs/CLUSTER-SUITE runs/RANDOM-SUITE
+```
+
 **¿Por qué construirlo en NetLogo?**
 
 Este es un proyecto académico para explorar cómo un juego conocido, con pocas reglas locales, puede producir dinámicas colectivas de población. NetLogo permite seguir agentes individuales, observar sus encuentros y ver las curvas poblacionales dentro del mismo experimento. Así se conectan las reglas microscópicas con los patrones macroscópicos, idea central de la [simulación basada en agentes](https://www.netlogo.org/about/).

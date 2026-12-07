@@ -6,6 +6,7 @@ Run modules from the repository root after installing `requirements-analysis.txt
 
 | Module | Purpose |
 | --- | --- |
+| `analysis.report_extended_study` | Matched-layout outcome report and total/species decay parameters with bootstrap comparisons |
 | `analysis.analyze_extended_batch` | Four-cell batch summaries, extinction ranks, uniform-reference tests and ensemble figures |
 | `analysis.extinction_order` | Extinction ties, censoring, first/second loser frequencies and Holm correction |
 | `analysis.analyze_cyclic_run` | Species-aware validation, plots and outcome summaries for the 5- and 15-species models |
