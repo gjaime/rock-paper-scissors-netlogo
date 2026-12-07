@@ -216,6 +216,28 @@ Regenerate the summary without rerunning simulations:
 .venv/bin/python -m analysis.analyze_extended_batch runs/extended-suite-TIMESTAMP
 ```
 
+**Matched random-placement study and final decay report**
+
+To add **300 random-placement trials per combination** (1,200 new trials), retaining an existing 100-per-cell cluster suite as a separate control:
+
+```sh
+.venv/bin/python -m scripts.run_extended_batch --runs 300 --layout random --max-steps 60000 \
+  --reference-suite runs/extended-suite-CLUSTER-TIMESTAMP \
+  --share-with runs/extended-suite-CLUSTER-TIMESTAMP --workspace-budget 8
+```
+
+`--reference-suite` fixes each universe to its actual baseline size (159 × 159 for RPSLS and 295 × 295 for RPS-15), preserving population and density while changing placement. New seeds are distinct both within the new suite and from every reference trial. This matched RPS-15 random world is larger than the ordinary automatically sized random default. `--share-with` reserves workspaces for the existing suite; cells start as capacity becomes available and the chosen thread count is recorded before each cell starts. There are 1,600 trials overall, kept in eight cohorts: 100 cluster and 300 random trials for each variant/mode.
+
+After simulation and validation, the runner uses its archived analysis source to create `analysis/study-report/REPORT.md` and `REPORT.es.md`, `study-report.json`, outcome comparisons, and PNG/PDF figures. For **every elimination trial**, it fits the total and each species with exponential, hyperbolic and decreasing logistic candidates. Outputs include raw and population-normalized parameters, RMSE, R², descriptive AICc, residual correlation, fit status and the preferred descriptive model. Constant or insufficient-decline curves are flagged; incomplete logistic inflections are not treated as identified parameter estimates.
+
+Fits use the same observed time window and fixed sampling grid within a variant. Population thresholds and plateau durations use all original steps, with missing crossings retained as censored observations. Between-layout parameter comparisons use the same model family, 2,000 bootstrap resamples of independent runs, and Mann–Whitney distribution tests with Holm correction in separate total/species families. The report distinguishes variability between trials from uncertainty of one trajectory; non-significance does not demonstrate equivalence. Cross-variant causal claims remain limited by their different total populations and densities.
+
+To regenerate the comparative report from completed suites:
+
+```sh
+.venv/bin/python -m analysis.report_extended_study runs/CLUSTER-SUITE runs/RANDOM-SUITE
+```
+
 **Why build this in NetLogo?**
 
 This is an academic project for exploring how a familiar game with a few local rules can produce collective population dynamics. NetLogo lets us follow individual agents, inspect their encounters and see the resulting population curves in the same experiment. This connects the microscopic rules to macroscopic patterns, the central idea of [agent-based modeling](https://www.netlogo.org/about/).

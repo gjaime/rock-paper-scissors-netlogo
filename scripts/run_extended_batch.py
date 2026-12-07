@@ -13,6 +13,7 @@ import random
 import secrets
 import shutil
 import subprocess
+import sys
 import time
 import xml.etree.ElementTree as ET
 
@@ -39,7 +40,7 @@ def seed_schedule(count, master_seed):
     return [seeds[start:start + count] for start in range(0, len(seeds), count)]
 
 
-def experiment_model(model, mode, seeds, output, steps, population, layout):
+def experiment_model(model, mode, seeds, output, steps, population, layout, world_side=None):
     model = deepcopy(model)
     experiments = model.find('experiments')
     experiments.clear()
@@ -57,6 +58,8 @@ def experiment_model(model, mode, seeds, output, steps, population, layout):
     settings = {'agents-per-species': population, 'min-cluster-gap': 30, 'max-steps': steps,
                 'auto-world-size?': 'true', 'show-log?': 'false', 'save-history?': 'true',
                 'kill-?': str(mode == 'kill').lower(), 'initial-layout': json.dumps(layout)}
+    if world_side is not None:
+        settings.update({'auto-world-size?': 'false', 'world-side': world_side})
     for name, value in settings.items():
         control = ET.SubElement(constants, 'enumeratedValueSet', variable=name)
         ET.SubElement(control, 'value', value=str(value))
@@ -69,6 +72,64 @@ def experiment_model(model, mode, seeds, output, steps, population, layout):
     return model
 
 
+
+def reference_settings(folder):
+    """Match actual baseline universes and exclude every baseline trial seed."""
+    folder = Path(folder).resolve()
+    manifest = json.loads((folder / 'manifest.json').read_text())
+    excluded = set()
+    for name in manifest['cells']:
+        cell = json.loads((folder / name / 'manifest.json').read_text())
+        excluded.update(cell['seeds'])
+    worlds = {}
+    for variant, (_, population) in MODELS.items():
+        files = sorted((folder / (variant + '-kill') / 'individual').glob('*-config.csv'))
+        if not files:
+            raise ValueError('Reference suite needs at least one completed kill run per variant.')
+        with files[0].open(newline='') as stream:
+            config = {row['parameter']: row['value'] for row in csv.DictReader(stream)}
+        side = int(config['world_width'])
+        if int(config['world_height']) != side or config['wrap_x'] != 'true' or config['wrap_y'] != 'true':
+            raise ValueError('Reference world must be a periodic square.')
+        if any(int(n) != population for n in config['initial_counts_csv'].split(',')):
+            raise ValueError('Reference populations differ from the extended model defaults.')
+        worlds[variant] = side
+    return worlds, excluded
+
+
+def reserved_workspaces(folder):
+    """Reserve slots for the peer's active cells and any immediately queued cells."""
+    if folder is None:
+        return 0
+    folder = Path(folder)
+    suite = json.loads((folder / 'manifest.json').read_text())
+    possible = []
+    for name in suite['cells']:
+        cell = json.loads((folder / name / 'manifest.json').read_text())
+        if cell['status'] in ('pending', 'running'):
+            possible.append(cell['threads'])
+    return sum(sorted(possible, reverse=True)[:suite['parallel_cells']])
+
+
+def resolve_threads(maximum, budget, peer, active):
+    available = budget - peer - active
+    # Avoid starting a long cell with one worker when two were requested.
+    minimum = min(2, maximum)
+    return min(maximum, available) if available >= minimum else 0
+
+
+def set_cell_threads(cell, threads):
+    manifest = json.loads((cell / 'manifest.json').read_text())
+    if manifest['status'] != 'pending':
+        raise ValueError('Cannot change resources after a cell starts.')
+    command = manifest['command']
+    command[command.index('--threads') + 1] = str(threads)
+    for i, argument in enumerate(command):
+        if argument.startswith('-XX:ActiveProcessorCount='):
+            command[i] = f'-XX:ActiveProcessorCount={threads}'
+    manifest.update(threads=threads, command=command)
+    write_json(cell / 'manifest.json', manifest)
+
 def prepare(args):
     base = ROOT / 'runs' / ('extended-suite-' + datetime.now(ZoneInfo('America/Mexico_City')).strftime('%Y-%m-%d_%H-%M-%S'))
     folder = base
@@ -77,8 +138,15 @@ def prepare(args):
         suffix += 1
         folder = base.with_name(base.name + f'_{suffix}')
     folder.mkdir(parents=True)
+    reference = getattr(args, 'reference_suite', None)
+    worlds, excluded = reference_settings(reference) if reference else ({}, set())
     master = args.master_seed if args.master_seed is not None else secrets.randbits(64)
     schedules = seed_schedule(args.runs, master)
+    while excluded.intersection(seed for cell in schedules for seed in cell):
+        if args.master_seed is not None:
+            raise ValueError('The supplied master seed repeats a reference-suite seed; choose another master.')
+        master = secrets.randbits(64)
+        schedules = seed_schedule(args.runs, master)
     cells = []
     for index, (variant, mode) in enumerate((('rpsls', 'kill'), ('rps15', 'kill'),
                                             ('rpsls', 'convert'), ('rps15', 'convert'))):
@@ -89,7 +157,7 @@ def prepare(args):
         for source in sorted((ROOT / 'models').glob('*.nls')):
             shutil.copy2(source, cell / 'model' / 'models' / source.name)
         model = experiment_model(ET.parse(ROOT / filename).getroot(), mode, schedules[index],
-                                 cell / 'individual', args.max_steps, population, args.layout)
+                                 cell / 'individual', args.max_steps, population, args.layout, worlds.get(variant))
         ET.indent(model, space='  ')
         model_path = cell / 'model' / filename
         ET.ElementTree(model).write(model_path, encoding='utf-8', xml_declaration=True)
@@ -100,7 +168,8 @@ def prepare(args):
                     'step_limit': args.max_steps, 'min_cluster_gap': 30,
                     'stop_rule': 'fixed-horizon' if mode == 'convert' else 'fixation-or-limit',
                     'seeds': schedules[index], 'status': 'pending', 'model_sha256': hashes,
-                    'threads': args.threads, 'created_at': now()}
+                    'threads': args.threads, 'created_at': now(),
+                    'world_side': worlds.get(variant), 'matched_reference_suite': str(Path(reference).resolve()) if reference else None}
         cmd = [str(args.netlogo / 'lib/runtime/bin/java'), f'-Xmx{args.heap_mb}m',
                f'-XX:ActiveProcessorCount={args.threads}', '-Djava.awt.headless=true',
                '-Dnetlogo.extensions.dir=' + str(args.netlogo / 'extensions'),
@@ -120,7 +189,11 @@ def prepare(args):
                 'master_seed': master, 'seed_method': 'Globally distinct random 31-bit seeds from the saved random master seed',
                 'initial_layout': args.layout, 'parallel_cells': args.jobs,
                 'threads_per_cell': args.threads, 'heap_mb_per_cell': args.heap_mb,
-                'cells': [cell.name for cell in cells], 'analysis_code_sha256': code_hashes}
+                'cells': [cell.name for cell in cells], 'analysis_code_sha256': code_hashes,
+                'reference_suite': str(Path(reference).resolve()) if reference else None,
+                'share_with_suite': str(Path(args.share_with).resolve()) if getattr(args, 'share_with', None) else None,
+                'workspace_budget': getattr(args, 'workspace_budget', args.jobs * args.threads),
+                'matched_worlds': worlds, 'reference_seeds_excluded': len(excluded)}
     write_json(folder / 'manifest.json', manifest)
     return folder, cells, manifest
 
@@ -151,12 +224,27 @@ def run(args):
     write_json(folder / 'manifest.json', manifest)
     failures = []
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        pending = {pool.submit(execute_cell, cell): cell for cell in cells}
+        active, queued = {}, list(cells)
         previous = None
-        while pending:
-            done, _ = wait(pending, timeout=15, return_when=FIRST_COMPLETED)
+        while active or queued:
+            peer = reserved_workspaces(getattr(args, 'share_with', None))
+            allocated = sum(threads for _, threads in active.values())
+            budget = getattr(args, 'workspace_budget', args.jobs * args.threads)
+            while queued and len(active) < args.jobs:
+                threads = resolve_threads(args.threads, budget, peer, allocated)
+                if not threads:
+                    break
+                cell = queued.pop(0)
+                set_cell_threads(cell, threads)
+                active[pool.submit(execute_cell, cell)] = (cell, threads)
+                allocated += threads
+            if active:
+                done, _ = wait(active, timeout=15, return_when=FIRST_COMPLETED)
+            else:
+                time.sleep(15)
+                done = []
             for future in done:
-                cell = pending.pop(future)
+                cell, _ = active.pop(future)
                 try:
                     future.result()
                 except Exception as error:
@@ -164,7 +252,10 @@ def run(args):
                     print(str(error), flush=True)
             progress = {cell.name: len(list((cell / 'individual').glob('*-config.csv'))) for cell in cells}
             write_json(folder / 'progress.json', {'updated_at': now(), 'completed_exports': progress,
-                                                  'total': sum(progress.values()), 'expected': 4 * args.runs})
+                                                  'total': sum(progress.values()), 'expected': 4 * args.runs,
+                                                  'queued_cells': [cell.name for cell in queued],
+                                                  'active_workspaces': sum(threads for _, threads in active.values()),
+                                                  'peer_reserved_workspaces': peer})
             if progress != previous:
                 print(f'Exported: {sum(progress.values())}/{4 * args.runs} {progress}', flush=True)
                 previous = progress
@@ -174,9 +265,21 @@ def run(args):
         raise RuntimeError('; '.join(failures))
     manifest['status'] = 'analyzing'
     write_json(folder / 'manifest.json', manifest)
-    from analysis.analyze_extended_batch import analyze_suite
     try:
-        report = analyze_suite(folder)
+        # Always analyze with the source archived before any simulations started.
+        command = [sys.executable, '-m', 'analysis.analyze_extended_batch', str(folder)]
+        with (folder / 'analysis' / 'engine.log').open('w') as stream:
+            subprocess.run(command, cwd=folder / 'analysis' / 'code', stdout=stream,
+                           stderr=subprocess.STDOUT, check=True)
+        report = json.loads((folder / 'analysis' / 'suite-summary.json').read_text())
+        if manifest.get('reference_suite'):
+            manifest['status'] = 'fitting-and-reporting'
+            write_json(folder / 'manifest.json', manifest)
+            command = [sys.executable, '-m', 'analysis.report_extended_study',
+                       manifest['reference_suite'], str(folder)]
+            with (folder / 'analysis' / 'study-report.log').open('w') as stream:
+                subprocess.run(command, cwd=folder / 'analysis' / 'code', stdout=stream,
+                               stderr=subprocess.STDOUT, check=True)
     except Exception as error:
         manifest.update(status='analysis-failed', error=str(error), finished_at=now())
         write_json(folder / 'manifest.json', manifest)
@@ -199,9 +302,14 @@ def main():
     parser.add_argument('--master-seed', type=int)
     parser.add_argument('--netlogo', type=Path, default=Path('/opt/netlogo'))
     parser.add_argument('--analyze-only', type=Path)
+    parser.add_argument('--reference-suite', type=Path, help='Match baseline universes, exclude its seeds and generate a comparative final report')
+    parser.add_argument('--share-with', type=Path, help='Account for another active suite when scheduling workers')
+    parser.add_argument('--workspace-budget', type=int, default=8, help='Maximum shared NetLogo workspaces')
     args = parser.parse_args()
     if min(args.runs, args.max_steps, args.jobs, args.threads, args.heap_mb) < 1:
         parser.error('Counts, steps, concurrency and heap size must be positive.')
+    if args.workspace_budget < min(2, args.threads):
+        parser.error('workspace-budget must allow at least min(2, threads) workers.')
     if args.analyze_only:
         from analysis.analyze_extended_batch import analyze_suite
         print(json.dumps(analyze_suite(args.analyze_only.resolve()), indent=2))
