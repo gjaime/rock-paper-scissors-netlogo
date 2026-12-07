@@ -1,0 +1,184 @@
+# Rock, Paper, Scissors — NetLogo
+
+[Español](README.es.md)
+
+A reproducible 2D population model for **NetLogo 7.0.4**, with two initial layouts and two interaction rules. Defaults: 200 agents per species in a periodic 100 × 100 world. The interface and code are in English; the Info tab also contains Spanish instructions.
+
+Both recordings use 200 agents per species, rectangular Y clusters, seed 42 and a periodic 100 × 100 world. Native NetLogo world frames are shown beside population curves from the same run. Playback is accelerated.
+
+**Elimination — `kill-?` on**
+
+![Recorded NetLogo elimination simulation: agents disappear and total population falls](docs/images/elimination.gif)
+
+2,000 simulation steps, sampled every 20 steps. Rival encounters eliminate the losing agent, so the total population decreases. [Still preview](docs/images/elimination.png).
+
+**Conversion — `kill-?` off**
+
+![Recorded NetLogo conversion simulation: populations oscillate while the total stays constant](docs/images/simulation.gif)
+
+4,000 simulation steps, sampled every 25 steps. Rival encounters convert the losing agent; species populations fluctuate while the total stays at 600. [Still preview](docs/images/simulation.png).
+
+[Recording details and reproduction](docs/images/README.md)
+
+Create a `runs` folder beside the model if it is missing (`mkdir -p runs`). The whole folder is excluded by `.gitignore`.
+
+Open **`rock-paper-scissors.nlogox`**, keeping `rock-paper-scissors.nls` beside it. NetLogo's bundled CSV extension is sufficient; Python is only needed for the optional analysis tools.
+
+1. Select **`initial-layout`** and **`kill-?`**.
+2. Press **Setup**, then **Run / pause**. **Step** advances one tick.
+3. Read the population plots, counters and visible log.
+4. Press **Save run CSV** to save the trajectory, summary and initial configuration in `runs/`, using the Setup timestamp automatically. No filename or folder dialog appears.
+
+**Initial layouts**
+
+| `initial-layout` | Placement |
+| --- | --- |
+| `interior-Y` | Filled rectangular clusters: rock upper left, scissors upper right, paper below the center |
+| `random` | Uniform placement throughout the world, without replacement: one agent per initial patch |
+
+The default Y uses 10-column × 20-row rectangles. In a 100 × 100 world, rock occupies x=21–30, y=54–73; scissors x=69–78, y=54–73; paper x=45–54, y=12–31. Group centers are approximately 120° apart on a circle of radius 28% of the side, about 48 patches apart under periodic distances. Other populations retain ten columns and enough rows; the last row may be partial. Setup rejects Y formations that overlap or reach the boundary.
+
+Rock is an orange **circle**, paper a blue **square**, and scissors a pink **X**. Drawn size affects appearance only. Agents are turtles; patches are spatial cells. With 200 agents per species, each species initially occupies 200 distinct patches within a 10,000-patch universe.
+
+**Interactions and time**
+
+At each tick all agents first choose one of eight neighboring patches uniformly. A diagonal is one lattice step. Both axes wrap. Only sharing a destination patch counts as contact; crossing paths or exchanging patches does not count.
+
+Each occupied patch shuffles its agents into disjoint pairs. Each agent participates at most once per tick; an unpaired agent does not fight. Rock beats scissors, scissors beat paper, and paper beats rock. Equal species tie.
+
+| `kill-?` at Setup | Decisive encounter | Total population |
+| --- | --- | --- |
+| on, default | The loser dies | Decreases |
+| off | The loser adopts the winning species, color and shape | Stays equal to the initial total: 3n for equal initial populations |
+
+There are no births, mutations or spontaneous deaths. Conversion can produce fluctuations or oscillations; their appearance is an experimental outcome. A run stops when one species remains (**fixation**) or reaches the step limit (**step-limit**, with an **unresolved** winner). Complete extinction is impossible. An extinction step of `-1` means extinction has not been observed; an initially absent species has extinction step `0`.
+
+**Controls and reproducibility**
+
+| Control | Default | Meaning |
+| --- | ---: | --- |
+| `initial-rocks`, `initial-papers`, `initial-scissors` | 200 each | Nonnegative integers, at least one agent overall |
+| `initial-layout` | `interior-Y` | Rectangular clusters or random placement |
+| `kill-?` | on | Elimination on; conversion off |
+| `auto-world-size?` | on | Approximately 6% initial occupancy, increasing size if Y geometry requires it |
+| `world-side` | 100 | Patches per side; manual when automatic sizing is off |
+| `seed` | editable | Random placement, movement and pairing seed |
+| `max-steps` | 20,000 | Maximum simulated ticks |
+| `log-every` | 100 | Visible log interval; the final step is also printed |
+| `show-log?` | on | Visible log and automatic final summary |
+| `save-history?` | on | Retain every step, including zero, for CSV export |
+
+**Setup freezes the layout, interaction rule, initial counts, seed, step limit and history setting for that run.** Changing `kill-?` or `initial-layout` requires another Setup. Visible log controls can be changed while paused. The same seed and settings reproduce the trajectory in the tested NetLogo version. Y positions are fixed; random positions depend on the seed.
+
+Automatic sizing starts at `ceil(sqrt(initial total / 0.06))`, with a minimum of 30, then enlarges until the selected layout fits. With 600 agents the universe is 100 × 100. With 3,000 agents it is 230 × 230 for Y clusters and 224 × 224 for random placement. The view remains 750 × 750 pixels; each plot is 850 × 350 pixels.
+
+**Saving data**
+
+**Save run CSV** saves directly into `runs/`. **File → Save** saves the NetLogo model itself. The timestamp is local system time at Setup, formatted `YYYY-MM-DD_HH-mm-ss-SSS`. Re-saving a run refreshes its three files; a numeric suffix avoids a filename already used by another export.
+
+| Suffix | Contents |
+| --- | --- |
+| `-populations.csv` | Every step from zero: populations, total, deaths, encounters and conversions, per-step and cumulative |
+| `-summary.csv` | Last observed state, extinction steps, timestamp, initial counts, seed, layout and interaction mode |
+| `-config.csv` | Immutable `parameter,value` snapshot: universe dimensions and patch count, occupied patches per species, density, seed, NetLogo version, periodic boundaries, layout, rules and shapes |
+
+Export before Setup or closing NetLogo: **disk saving still requires pressing Save run CSV**. Move all three files together if organizing runs into a folder. Older population CSV files remain readable. The analysis tool discovers matching configuration and summary files beside the population CSV.
+
+**Repeated experiments**
+
+The default batch runs **200 elimination trials**, with 200 agents per species, random placement in a periodic 100 × 100 world, and a different random seed for every trial. It stops each trial at the **first species extinction**, records the first loser and deduces the eventual winner from the two remaining species. The safety limit is 100,000 steps; trials with three species still present remain unresolved.
+
+After installing the analysis dependencies listed below, run:
+
+```sh
+.venv/bin/python run_batch.py --runs 200
+```
+
+Each invocation draws a new random master seed and samples distinct 31-bit trial seeds. A timestamped `runs/batch-*` folder contains `seeds.csv`, `manifest.json`, a snapshot of the model, the BehaviorSpace table, every trajectory/configuration/summary CSV, `run-outcomes.csv`, and `batch-results.png`/`.pdf`. The plots show winner and first-loser frequencies with marginal 95% Wilson intervals, first-extinction times and predicted survivor counts. All these generated data stay under the ignored `runs/` folder.
+
+Use `--master-seed INTEGER` to reproduce a seed schedule, `--layout interior-Y` for clusters, or `--runs NUMBER` to change the batch size. To regenerate plots without new simulations, use `.venv/bin/python run_batch.py --analyze-only runs/batch-TIMESTAMP`. Only random layouts with equal initial counts justify the 1/3 symmetry comparison; inferred winners and observed fixation are recorded separately.
+
+Tools → BehaviorSpace also includes **`200-first-loss-random-kill`**, using NetLogo's `new-seed` before every Setup and the same early stopping rule. Its individual CSV files save automatically into `runs/`; choose a table destination inside `runs/` as well. The Python runner additionally guarantees no repeated seeds within the batch and preserves the exact seed schedule and model snapshot.
+
+For **200 conversion runs of exactly 30,000 steps**, with fresh distinct random seeds:
+
+```sh
+.venv/bin/python run_batch.py --mode convert --runs 200 --max-steps 30000
+```
+
+This uses 200 agents per species, random placement and `kill-?` off. Unlike the elimination batch, it continues to the requested horizon even after fixation, preserving every step from zero. Population remains 600. The native BehaviorSpace equivalent is `200-horizon-random-convert`. Its `go-for-horizon` procedure only changes batch stopping; interactive Run still stops at fixation.
+
+Each `runs/batch-convert-*` folder includes all 600 individual CSV files and an automatic analysis: `analysis/run-metrics.csv`, `species-metrics.csv`, `time-block-metrics.csv`, 200 per-run JSON reports, `ensemble-dynamics.csv`, `batch-results.png`/`.pdf`, and frequency/phase diagnostics. Spectra use coexistence windows; post-extinction tails do not enter frequency estimates. Equal-duration blocks show temporal changes. First-extinction times are right-censored at the observation horizon. Spectral peaks and harmonic fits are descriptive, with the number of cycles and fit quality reported. Reanalyze with `run_batch.py --analyze-only FOLDER` or `analyze_conversion_batch.py FOLDER`.
+
+To compare **elimination plateaus and decay shapes**, run another batch with `--layout interior-Y`, then:
+
+```sh
+.venv/bin/python compare_decay_batches.py runs/RANDOM-BATCH runs/CLUSTER-BATCH \
+  --output runs/analysis/elimination-layout-comparison
+```
+
+The comparison records first death, time to 1%, 10%, 50% and 90% population loss, decline widths and bootstrap intervals across seeds. It plots absolute time, alignment at 10% loss, and additional scaling by the 10%-to-50% loss duration. Only windows observed in every run are used. Per-run exponential, hyperbolic and decreasing logistic fits share the same sample grid; their scores are descriptive because residuals are autocorrelated. Separate species plots show whether fixed Y arms affect the species differently.
+
+Tools → BehaviorSpace includes `100-runs` (Y + elimination), `100-runs-random-kill`, `100-runs-clusters-convert`, and `100-runs-random-convert`. Each uses seeds 1–100, 200 agents per species, automatic sizing and a 20,000-step limit. `100-trajectories` records every tick for the default Y + elimination case; edit its settings for other combinations. `smoke-test` and `smoke-test-random-convert` are short checks.
+
+BehaviorSpace writes its own table CSV, including run timestamps, actual dimensions and conversion counters. It disables the visible log and in-memory history for efficiency. Run one configuration at a time to compare modes clearly:
+
+```sh
+mkdir -p runs
+/opt/netlogo/lib/runtime/bin/java -Xmx1024m -XX:ActiveProcessorCount=2 \
+  -Djava.awt.headless=true -Dnetlogo.extensions.dir=/opt/netlogo/extensions \
+  --class-path '/opt/netlogo/lib/app/*' org.nlogo.headless.Main \
+  --model "$PWD/rock-paper-scissors.nlogox" \
+  --experiment 100-runs-random-convert --threads 1 \
+  --table "$PWD/runs/batch.csv"
+python3 summarize_batch.py runs/batch.csv --json runs/statistics.json
+```
+
+The standard-library summarizer counts each run once, using its last recorded tick, and reports observed outcomes, unresolved and incomplete runs, frequencies with Wilson intervals, and fixation times among resolved runs. Its separate `definitive_outcomes` section also classifies two-species states by the dominance rule. It reports mixed settings rather than treating them as the same experiment. Three-species unresolved runs remain in the denominator. Repeating a seed with identical settings repeats the same realization.
+
+**Research results — Pending publication**
+
+Selected analyses and scientific figures will be published here after review. Run datasets, generated analysis folders and local research logs are excluded from this initial release. The analysis scripts below are available to generate results from your own runs.
+
+**Curve fitting and scientific figures**
+
+The optional analysis needs Python 3.12+ and the pinned scientific packages:
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-analysis.txt
+.venv/bin/python analyze_run.py runs/RUN-ID-populations.csv --output runs/analysis/curve-analysis
+```
+
+For each declining species curve and the total, it compares bounded, multistart nonlinear least-squares fits:
+
+- Exponential: `c + a exp(-k t)`.
+- Hyperbolic: `c + a / (1 + k t)`.
+- Decreasing logistic: `c + a / (1 + exp(k (t - t0)))`.
+
+Outputs include **`curves-and-fits.png`**, a vector **PDF**, **`fits.csv`**, **`predictions.csv`**, and **`fit-summary.json`** with parameters, RMSE, R², descriptive AICc, residual autocorrelation, optimizer bounds and software versions. The figure shows observations, candidate fits and residuals. Constant series and conversion or nonmonotonic series are plotted without forcing a decreasing fit.
+
+These fits describe the recorded window. Serially correlated residuals make AICc a descriptive comparison rather than a calibrated likelihood test. A high R² does not establish the mechanism or an eventual winner.
+
+For conversion runs, use `.venv/bin/python analyze_oscillations.py runs/RUN-ID-populations.csv`. It archives the input snapshot and reports dominant periods, phase offsets, amplitude, diversity and conversion rates in `runs/analysis/`. `compare_oscillations.py` compares two saved oscillation reports over the same time window.
+
+**Verification**
+
+Integration checks run against the actual NetLogo engine and bundled Java runtime:
+
+```sh
+/opt/netlogo/lib/runtime/bin/java -Xmx512m -XX:ActiveProcessorCount=2 \
+  -Djava.awt.headless=true -Dnetlogo.extensions.dir=/opt/netlogo/extensions \
+  --class-path '/opt/netlogo/lib/app/*' \
+  tests/VerifyModel.java "$PWD/rock-paper-scissors.nlogox"
+```
+
+Run the same command with `tests/VerifyVariants.java` and `tests/VerifyExports.java` for the layout/conversion and export checks. Run `.venv/bin/python -m unittest discover -s tests -p 'test_*.py'` for the table, interface and synthetic curve-fit tests. Checks cover both interaction rules, constant total in conversion mode, both placements, random-layout reproducibility, initial separation through periodic seams, conversion of shapes, frozen configuration, complete history, timestamped CSV files, stopping conditions and recovery of a known logistic curve.
+
+`tests/VerifyHorizon.java` checks that fixed-horizon conversion reproduces ordinary movement before fixation, retains an absorbing tail, records extinction times and stops at the exact requested step. Batch analysis tests reject incomplete histories, population loss, inconsistent counters and spontaneous reappearance, and check plateau thresholds and the bootstrap comparison.
+
+Adjust `/opt/netlogo` for another installation. See the official [BehaviorSpace guide](https://docs.netlogo.org/behaviorspace) for experiment management and command-line options.
+
+**Development workflow**
+
+Changes use `feature/<name>` branches and pull requests targeting `main`. See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and validation commands.
