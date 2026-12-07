@@ -232,6 +232,8 @@ After simulation and validation, the runner uses its archived analysis source to
 
 Fits use the same observed time window and fixed sampling grid within a variant. Population thresholds and plateau durations use all original steps, with missing crossings retained as censored observations. Between-layout parameter comparisons use the same model family, 2,000 bootstrap resamples of independent runs, and Mann–Whitney distribution tests with Holm correction in separate total/species families. The report distinguishes variability between trials from uncertainty of one trajectory; non-significance does not demonstrate equivalence. Cross-variant causal claims remain limited by their different total populations and densities.
 
+Interrupted suites can resume with `python -m scripts.run_extended_batch --resume runs/SUITE`. Complete export triples and their original seeds are preserved; missing trials run from copied model snapshots with only the remaining seeds. Partial files are moved to an `interrupted/` archive, and original models, raw tables and logs are retained. Each recovery records its controller source and input hashes. Use a persistent process manager for unattended runs; resuming an already active runner is rejected.
+
 To regenerate the comparative report from completed suites:
 
 ```sh

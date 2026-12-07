@@ -3,11 +3,13 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 from copy import deepcopy
+from contextlib import contextmanager
 import csv
 from datetime import datetime
 from zoneinfo import ZoneInfo
 import hashlib
 import json
+import os
 from pathlib import Path
 import random
 import secrets
@@ -217,14 +219,202 @@ def execute_cell(cell):
     return cell
 
 
+
+
+@contextmanager
+def suite_lock(folder):
+    """A filesystem lock also protects against controllers in another PID namespace."""
+    stream = (Path(folder) / 'runner.lock').open('a+b')
+    try:
+        if os.name == 'nt':
+            import msvcrt
+            if stream.tell() == 0:
+                stream.write(b'0'); stream.flush()
+            stream.seek(0)
+            msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError as error:
+        stream.close()
+        raise RuntimeError('Another controller holds the suite lock: ' + str(folder)) from error
+    try:
+        yield
+    finally:
+        if os.name == 'nt':
+            stream.seek(0)
+            msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
+        stream.close()
+
+def completed_exports(cell, manifest):
+    """Recognize complete export triples; return partial files for preservation."""
+    suffixes = ('-populations.csv', '-summary.csv', '-config.csv')
+    groups = {}
+    for path in (cell / 'individual').glob('*.csv'):
+        suffix = next((value for value in suffixes if path.name.endswith(value)), None)
+        if suffix is None:
+            raise ValueError('Unexpected file in individual exports: ' + str(path))
+        groups.setdefault(path.name.removesuffix(suffix), {})[suffix] = path
+    completed, partial = {}, []
+    for prefix, files in groups.items():
+        try:
+            seed = int(prefix.rsplit('-seed-', 1)[1])
+        except (IndexError, ValueError):
+            raise ValueError('Cannot identify the export seed: ' + prefix)
+        if seed not in manifest['seeds']:
+            raise ValueError('Export contains an unexpected seed: ' + str(seed))
+        try:
+            if set(files) != set(suffixes):
+                raise ValueError('Incomplete export triple')
+            with files['-config.csv'].open(newline='') as stream:
+                config = {row['parameter']: row['value'] for row in csv.DictReader(stream)}
+            with files['-summary.csv'].open(newline='') as stream:
+                summaries = list(csv.DictReader(stream))
+            if len(summaries) != 1:
+                raise ValueError('Incomplete summary')
+            summary = summaries[0]
+            names = next(csv.reader([config['species_order_csv']]))
+            if config.get('schema_version') != 'cyclic-1' or config['ruleset'] != manifest['ruleset']:
+                raise ValueError('Unexpected configuration schema or ruleset')
+            if config['interaction_mode'] != manifest['interaction_mode'] or config['layout'] != manifest['initial_layout']:
+                raise ValueError('Unexpected interaction or placement')
+            if int(config['seed']) != seed or int(summary['seed']) != seed:
+                raise ValueError('Seed mismatch')
+            if any('formation_' + name not in config for name in names):
+                raise ValueError('Truncated configuration')
+            steps = int(summary['steps'])
+            if steps > manifest['step_limit'] or summary['status'] not in ('fixation', 'step-limit'):
+                raise ValueError('Invalid terminal state')
+            if manifest['interaction_mode'] == 'convert' and steps != manifest['step_limit']:
+                raise ValueError('Incomplete conversion horizon')
+            if steps < manifest['step_limit'] and int(summary['living_species']) != 1:
+                raise ValueError('Incomplete elimination horizon')
+            with files['-populations.csv'].open('rb') as stream:
+                stream.seek(0, 2)
+                stream.seek(max(0, stream.tell() - 8192))
+                last = stream.read().splitlines()[-1].decode('utf-8')
+            row = next(csv.reader([last]))
+            if len(row) != len(names) + 9 or int(row[0]) != steps:
+                raise ValueError('Truncated population history')
+            if int(row[len(names)+1]) != int(summary['total']) or int(row[len(names)+2]) != int(summary['living_species']):
+                raise ValueError('Terminal population mismatch')
+            if any(int(row[i+1]) != int(summary[name]) for i,name in enumerate(names)):
+                raise ValueError('Terminal species mismatch')
+        except (ValueError, KeyError, IndexError, csv.Error) as error:
+            partial.append({'prefix': prefix, 'reason': str(error), 'files': list(files.values())})
+            continue
+        if seed in completed:
+            raise ValueError('Duplicate complete exports for seed ' + str(seed))
+        completed[seed] = list(files.values())
+    return completed, partial
+
+
+def prepare_resume(args):
+    folder = Path(args.resume).resolve()
+    manifest = json.loads((folder / 'manifest.json').read_text())
+    # Older controllers predate filesystem locking; a recent heartbeat is a
+    # conservative guard even when their recorded PID belongs to another namespace.
+    if manifest.get('status') == 'running' and not manifest.get('locking_protocol'):
+        progress_path = folder / 'progress.json'
+        if progress_path.exists():
+            heartbeat = json.loads(progress_path.read_text()).get('updated_at')
+            if heartbeat and (datetime.now(ZoneInfo('America/Mexico_City')) - datetime.fromisoformat(heartbeat)).total_seconds() < 45:
+                raise ValueError('The legacy runner has a recent heartbeat; confirm it has stopped before resuming.')
+    previous_pid = manifest.get('runner_pid')
+    # A PID from another namespace may refer to a different process; verify command identity.
+    if previous_pid and previous_pid != os.getpid():
+        command_file = Path('/proc') / str(previous_pid) / 'cmdline'
+        if command_file.exists() and b'scripts.run_extended_batch' in command_file.read_bytes():
+            raise ValueError('The recorded runner still appears active; do not resume it twice.')
+    args.runs = manifest['runs_per_cell']
+    args.max_steps = manifest['step_limit']
+    args.layout = manifest['initial_layout']
+    if not args.share_with and manifest.get('share_with_suite'):
+        args.share_with = Path(manifest['share_with_suite'])
+    stamp = datetime.now(ZoneInfo('America/Mexico_City')).strftime('%Y-%m-%d_%H-%M-%S-%f')
+    cells = [folder / name for name in manifest['cells']]
+    recovery = []
+    for cell in cells:
+        current = json.loads((cell / 'manifest.json').read_text())
+        for name, digest in current['model_sha256'].items():
+            if hashlib.sha256((cell / 'model' / name).read_bytes()).hexdigest() != digest:
+                raise ValueError('Frozen model changed: ' + str(cell / 'model' / name))
+        completed, partial = completed_exports(cell, current)
+        preserved = []
+        for entry in partial:
+            target = cell / 'interrupted' / stamp
+            target.mkdir(parents=True, exist_ok=True)
+            for source in entry['files']:
+                digest = hashlib.sha256(source.read_bytes()).hexdigest()
+                destination = target / source.name
+                source.rename(destination)
+                preserved.append({'file': str(destination.relative_to(folder)), 'sha256': digest, 'reason': entry['reason']})
+        remaining = [seed for seed in current['seeds'] if seed not in completed]
+        record = {'at': now(), 'completed_before_resume': len(completed),
+                  'remaining_seeds': remaining, 'preserved_partial_files': preserved}
+        if remaining:
+            attempt = cell / 'resume' / stamp
+            shutil.copytree(cell / 'model', attempt / 'model')
+            if (cell / 'engine.log').exists():
+                shutil.copy2(cell / 'engine.log', attempt / 'previous-engine.log')
+            model_path = next((attempt / 'model').glob('*.nlogox'))
+            root = ET.parse(model_path).getroot()
+            values = root.find('experiments/experiment/subExperiments/subExperiment/enumeratedValueSet')
+            for value in list(values):
+                values.remove(value)
+            for seed in remaining:
+                ET.SubElement(values, 'value', value=str(seed))
+            ET.indent(root, space='  ')
+            ET.ElementTree(root).write(model_path, encoding='utf-8', xml_declaration=True)
+            command = list(current.get('initial_command', current['command']))
+            command[command.index('--model') + 1] = str(model_path)
+            command[command.index('--table') + 1] = str(attempt / 'raw-results.csv')
+            current.setdefault('initial_command', current['command'])
+            current.setdefault('initial_started_at', current.get('started_at'))
+            current['command'] = command
+            current['status'] = 'pending'
+            record['attempt_model'] = str(model_path.relative_to(folder))
+            record['attempt_model_sha256'] = hashlib.sha256(model_path.read_bytes()).hexdigest()
+        else:
+            current['status'] = 'simulated'
+        current.setdefault('resume_attempts', []).append(record)
+        current['completed_before_resume'] = len(completed)
+        current.pop('engine_pid', None)
+        write_json(cell / 'manifest.json', current)
+        recovery.append({'cell': cell.name, **record})
+    controller = folder / 'analysis' / ('controller-resume-' + stamp)
+    hashes = snapshot_analysis_code(controller)
+    manifest.setdefault('resumptions', []).append({'at': now(), 'python': sys.version,
+        'controller': str(controller.relative_to(folder)), 'controller_sha256': hashes, 'cells': recovery})
+    manifest['resumed_at'] = now()
+    manifest['parallel_cells'] = args.jobs
+    manifest['threads_per_cell'] = args.threads
+    manifest['workspace_budget'] = args.workspace_budget
+    write_json(folder / 'manifest.json', manifest)
+    return folder, cells, manifest
+
 def run(args):
-    folder, cells, manifest = prepare(args)
+    if args.resume:
+        folder = Path(args.resume).resolve()
+        with suite_lock(folder):
+            prepared = prepare_resume(args)
+            return run_prepared(args, *prepared)
+    prepared = prepare(args)
+    with suite_lock(prepared[0]):
+        return run_prepared(args, *prepared)
+
+
+def run_prepared(args, folder, cells, manifest):
     print(f'Suite: {folder}', flush=True)
-    manifest.update(status='running', runner_pid=__import__('os').getpid(), started_at=now())
+    manifest['locking_protocol'] = 'file-lock-v1'
+    manifest.setdefault('started_at', now())
+    manifest.update(status='running', runner_pid=os.getpid())
     write_json(folder / 'manifest.json', manifest)
     failures = []
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        active, queued = {}, list(cells)
+        active, queued = {}, [cell for cell in cells if json.loads((cell / 'manifest.json').read_text())['status'] == 'pending']
         previous = None
         while active or queued:
             peer = reserved_workspaces(getattr(args, 'share_with', None))
@@ -302,6 +492,7 @@ def main():
     parser.add_argument('--master-seed', type=int)
     parser.add_argument('--netlogo', type=Path, default=Path('/opt/netlogo'))
     parser.add_argument('--analyze-only', type=Path)
+    parser.add_argument('--resume', type=Path, help='Resume an interrupted suite, preserving complete exports and the original seed schedule')
     parser.add_argument('--reference-suite', type=Path, help='Match baseline universes, exclude its seeds and generate a comparative final report')
     parser.add_argument('--share-with', type=Path, help='Account for another active suite when scheduling workers')
     parser.add_argument('--workspace-budget', type=int, default=8, help='Maximum shared NetLogo workspaces')
@@ -310,6 +501,8 @@ def main():
         parser.error('Counts, steps, concurrency and heap size must be positive.')
     if args.workspace_budget < min(2, args.threads):
         parser.error('workspace-budget must allow at least min(2, threads) workers.')
+    if args.resume and args.analyze_only:
+        parser.error('Choose either --resume or --analyze-only.')
     if args.analyze_only:
         from analysis.analyze_extended_batch import analyze_suite
         print(json.dumps(analyze_suite(args.analyze_only.resolve()), indent=2))

@@ -232,6 +232,8 @@ Al terminar la simulación y validación, el ejecutor utiliza el código de aná
 
 Los ajustes comparten ventana observada y malla de muestreo dentro de cada variante. Los umbrales poblacionales y plateaus utilizan todos los pasos originales y conservan la censura. Se comparan parámetros de la misma familia de curva entre ubicaciones, con 2,000 remuestreos bootstrap de corridas independientes y pruebas de distribución Mann–Whitney corregidas con Holm en familias separadas para total/especies. Se distingue la variabilidad entre corridas de la incertidumbre de una trayectoria; no detectar diferencias no demuestra equivalencia. Comparar causalmente variantes sigue limitado por sus diferentes poblaciones totales y densidades.
 
+Una suite interrumpida se reanuda con `python -m scripts.run_extended_batch --resume runs/SUITE`. Se conservan los tríos CSV completos y las semillas originales; las corridas faltantes utilizan copias de los modelos con solo las semillas pendientes. Los archivos parciales se trasladan a `interrupted/`, conservando modelos, tablas y logs originales. Cada recuperación registra el código del controlador y los hashes de entrada. Utiliza un gestor de procesos persistente para corridas desatendidas; se rechaza reanudar un ejecutor que siga activo.
+
 Para regenerar el reporte comparativo de suites terminadas:
 
 ```sh
