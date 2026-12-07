@@ -38,7 +38,7 @@ Valida la trayectoria contra la configuración guardada y genera curvas de pobla
 
 **Diagramas de dominancia de las variantes extendidas**
 
-Las flechas van del **ganador al perdedor**; dos agentes de la misma especie empatan.
+Las flechas van del **ganador al perdedor** y su etiqueta indica la relación: por ejemplo, piedra «aplasta» a tijera y lagarto «envenena» a Spock. Dos agentes de la misma especie empatan.
 
 **5 especies — 10 enfrentamientos distintos**
 
@@ -49,11 +49,16 @@ flowchart LR
     lizard["Lagarto"]
     paper["Papel"]
     spock["Spock"]
-    rock --> scissors & lizard
-    scissors --> lizard & paper
-    lizard --> paper & spock
-    paper --> spock & rock
-    spock --> rock & scissors
+    rock -->|"aplasta"| scissors
+    rock -->|"aplasta"| lizard
+    scissors -->|"decapita"| lizard
+    scissors -->|"corta"| paper
+    lizard -->|"come"| paper
+    lizard -->|"envenena"| spock
+    paper -->|"refuta"| spock
+    paper -->|"cubre"| rock
+    spock -->|"vaporiza"| rock
+    spock -->|"destroza"| scissors
     style rock fill:#fed7aa,stroke:#334155,color:#111827
     style paper fill:#bae6fd,stroke:#334155,color:#111827
     style scissors fill:#fbcfe8,stroke:#334155,color:#111827
@@ -62,7 +67,7 @@ flowchart LR
 <details>
 <summary>15 especies — grafo completo de los 105 enfrentamientos</summary>
 
-Cada nodo tiene siete flechas salientes (victorias) y siete entrantes (derrotas). El orden circular descrito arriba comprime estas mismas 105 relaciones.
+Cada nodo tiene siete flechas salientes (victorias) y siete entrantes (derrotas). El orden circular descrito arriba comprime estas mismas 105 relaciones. Las etiquetas resumen las [relaciones de RPS-15 descritas por David C. Lovelace](https://www.umop.com/rps15.htm), traducidas al español.
 
 ```mermaid
 flowchart LR
@@ -81,21 +86,111 @@ flowchart LR
     devil["Diablo"]
     lightning["Rayo"]
     gun["Pistola"]
-    rock --> fire & scissors & snake & human & tree & wolf & sponge
-    fire --> scissors & snake & human & tree & wolf & sponge & paper
-    scissors --> snake & human & tree & wolf & sponge & paper & air
-    snake --> human & tree & wolf & sponge & paper & air & water
-    human --> tree & wolf & sponge & paper & air & water & dragon
-    tree --> wolf & sponge & paper & air & water & dragon & devil
-    wolf --> sponge & paper & air & water & dragon & devil & lightning
-    sponge --> paper & air & water & dragon & devil & lightning & gun
-    paper --> air & water & dragon & devil & lightning & gun & rock
-    air --> water & dragon & devil & lightning & gun & rock & fire
-    water --> dragon & devil & lightning & gun & rock & fire & scissors
-    dragon --> devil & lightning & gun & rock & fire & scissors & snake
-    devil --> lightning & gun & rock & fire & scissors & snake & human
-    lightning --> gun & rock & fire & scissors & snake & human & tree
-    gun --> rock & fire & scissors & snake & human & tree & wolf
+    rock -->|"apaga"| fire
+    rock -->|"aplasta"| scissors
+    rock -->|"aplasta"| snake
+    rock -->|"aplasta"| human
+    rock -->|"impide crecer a"| tree
+    rock -->|"aplasta"| wolf
+    rock -->|"aplasta"| sponge
+    fire -->|"funde"| scissors
+    fire -->|"quema"| snake
+    fire -->|"quema"| human
+    fire -->|"quema"| tree
+    fire -->|"quema"| wolf
+    fire -->|"quema"| sponge
+    fire -->|"quema"| paper
+    scissors -->|"corta"| snake
+    scissors -->|"corta"| human
+    scissors -->|"talla"| tree
+    scissors -->|"corta"| wolf
+    scissors -->|"corta"| sponge
+    scissors -->|"corta"| paper
+    scissors -->|"atraviesa"| air
+    snake -->|"muerde"| human
+    snake -->|"anida en"| tree
+    snake -->|"muerde"| wolf
+    snake -->|"traga"| sponge
+    snake -->|"anida en"| paper
+    snake -->|"respira"| air
+    snake -->|"bebe"| water
+    human -->|"planta"| tree
+    human -->|"domestica"| wolf
+    human -->|"limpia con"| sponge
+    human -->|"escribe"| paper
+    human -->|"respira"| air
+    human -->|"bebe"| water
+    human -->|"mata"| dragon
+    tree -->|"resguarda"| wolf
+    tree -->|"sobrevive a"| sponge
+    tree -->|"se convierte en"| paper
+    tree -->|"produce"| air
+    tree -->|"bebe"| water
+    tree -->|"resguarda"| dragon
+    tree -->|"aprisiona"| devil
+    wolf -->|"mastica"| sponge
+    wolf -->|"mastica"| paper
+    wolf -->|"respira"| air
+    wolf -->|"bebe"| water
+    wolf -->|"corre más que"| dragon
+    wolf -->|"muerde"| devil
+    wolf -->|"corre más que"| lightning
+    sponge -->|"empapa"| paper
+    sponge -->|"usa burbujas de"| air
+    sponge -->|"absorbe"| water
+    sponge -->|"purifica"| dragon
+    sponge -->|"purifica"| devil
+    sponge -->|"conduce"| lightning
+    sponge -->|"limpia"| gun
+    paper -->|"abanica"| air
+    paper -->|"flota sobre"| water
+    paper -->|"reprende"| dragon
+    paper -->|"reprende"| devil
+    paper -->|"define"| lightning
+    paper -->|"prohíbe"| gun
+    paper -->|"cubre"| rock
+    air -->|"evapora"| water
+    air -->|"congela"| dragon
+    air -->|"asfixia"| devil
+    air -->|"crea"| lightning
+    air -->|"deslustra"| gun
+    air -->|"erosiona"| rock
+    air -->|"apaga"| fire
+    water -->|"ahoga"| dragon
+    water -->|"ahoga"| devil
+    water -->|"conduce"| lightning
+    water -->|"oxida"| gun
+    water -->|"erosiona"| rock
+    water -->|"apaga"| fire
+    water -->|"oxida"| scissors
+    dragon -->|"ordena a"| devil
+    dragon -->|"exhala"| lightning
+    dragon -->|"resiste"| gun
+    dragon -->|"descansa sobre"| rock
+    dragon -->|"exhala"| fire
+    dragon -->|"resiste"| scissors
+    dragon -->|"engendra"| snake
+    devil -->|"lanza"| lightning
+    devil -->|"resiste"| gun
+    devil -->|"arroja"| rock
+    devil -->|"exhala"| fire
+    devil -->|"resiste"| scissors
+    devil -->|"come"| snake
+    devil -->|"posee"| human
+    lightning -->|"funde"| gun
+    lightning -->|"parte"| rock
+    lightning -->|"enciende"| fire
+    lightning -->|"funde"| scissors
+    lightning -->|"fulmina"| snake
+    lightning -->|"fulmina"| human
+    lightning -->|"parte"| tree
+    gun -->|"apunta a"| rock
+    gun -->|"dispara"| fire
+    gun -->|"supera a"| scissors
+    gun -->|"dispara a"| snake
+    gun -->|"dispara a"| human
+    gun -->|"apunta a"| tree
+    gun -->|"dispara a"| wolf
     style rock fill:#fed7aa,stroke:#334155,color:#111827
     style paper fill:#bae6fd,stroke:#334155,color:#111827
     style scissors fill:#fbcfe8,stroke:#334155,color:#111827

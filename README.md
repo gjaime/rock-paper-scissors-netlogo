@@ -38,7 +38,7 @@ It validates the trajectory against its frozen configuration and writes populati
 
 **Dominance diagrams for the extended variants**
 
-Arrows point from **winner to loser**; equal species tie.
+Arrows point from **winner to loser** and name the relationship: for example, rock “crushes” scissors and lizard “poisons” Spock. Equal species tie.
 
 **5 species — all 10 distinct matchups**
 
@@ -49,11 +49,16 @@ flowchart LR
     lizard["Lizard"]
     paper["Paper"]
     spock["Spock"]
-    rock --> scissors & lizard
-    scissors --> lizard & paper
-    lizard --> paper & spock
-    paper --> spock & rock
-    spock --> rock & scissors
+    rock -->|"crushes"| scissors
+    rock -->|"crushes"| lizard
+    scissors -->|"decapitate"| lizard
+    scissors -->|"cut"| paper
+    lizard -->|"eats"| paper
+    lizard -->|"poisons"| spock
+    paper -->|"disproves"| spock
+    paper -->|"covers"| rock
+    spock -->|"vaporizes"| rock
+    spock -->|"smashes"| scissors
     style rock fill:#fed7aa,stroke:#334155,color:#111827
     style paper fill:#bae6fd,stroke:#334155,color:#111827
     style scissors fill:#fbcfe8,stroke:#334155,color:#111827
@@ -62,7 +67,7 @@ flowchart LR
 <details>
 <summary>15 species — complete graph of all 105 matchups</summary>
 
-Every node has seven outgoing arrows (wins) and seven incoming arrows (losses). The circular order above is a compact representation of these same 105 relationships.
+Every node has seven outgoing arrows (wins) and seven incoming arrows (losses). The circular order above is a compact representation of these same 105 relationships. Labels summarize [David C. Lovelace’s RPS-15 relationship descriptions](https://www.umop.com/rps15.htm).
 
 ```mermaid
 flowchart LR
@@ -81,21 +86,111 @@ flowchart LR
     devil["Devil"]
     lightning["Lightning"]
     gun["Gun"]
-    rock --> fire & scissors & snake & human & tree & wolf & sponge
-    fire --> scissors & snake & human & tree & wolf & sponge & paper
-    scissors --> snake & human & tree & wolf & sponge & paper & air
-    snake --> human & tree & wolf & sponge & paper & air & water
-    human --> tree & wolf & sponge & paper & air & water & dragon
-    tree --> wolf & sponge & paper & air & water & dragon & devil
-    wolf --> sponge & paper & air & water & dragon & devil & lightning
-    sponge --> paper & air & water & dragon & devil & lightning & gun
-    paper --> air & water & dragon & devil & lightning & gun & rock
-    air --> water & dragon & devil & lightning & gun & rock & fire
-    water --> dragon & devil & lightning & gun & rock & fire & scissors
-    dragon --> devil & lightning & gun & rock & fire & scissors & snake
-    devil --> lightning & gun & rock & fire & scissors & snake & human
-    lightning --> gun & rock & fire & scissors & snake & human & tree
-    gun --> rock & fire & scissors & snake & human & tree & wolf
+    rock -->|"extinguishes"| fire
+    rock -->|"crushes"| scissors
+    rock -->|"crushes"| snake
+    rock -->|"crushes"| human
+    rock -->|"blocks growth of"| tree
+    rock -->|"crushes"| wolf
+    rock -->|"crushes"| sponge
+    fire -->|"melts"| scissors
+    fire -->|"burns"| snake
+    fire -->|"burns"| human
+    fire -->|"burns"| tree
+    fire -->|"burns"| wolf
+    fire -->|"burns"| sponge
+    fire -->|"burns"| paper
+    scissors -->|"cut"| snake
+    scissors -->|"cut"| human
+    scissors -->|"carve"| tree
+    scissors -->|"cut"| wolf
+    scissors -->|"cut"| sponge
+    scissors -->|"cut"| paper
+    scissors -->|"swish through"| air
+    snake -->|"bites"| human
+    snake -->|"nests in"| tree
+    snake -->|"bites"| wolf
+    snake -->|"swallows"| sponge
+    snake -->|"nests in"| paper
+    snake -->|"breathes"| air
+    snake -->|"drinks"| water
+    human -->|"plants"| tree
+    human -->|"tames"| wolf
+    human -->|"cleans with"| sponge
+    human -->|"writes"| paper
+    human -->|"breathes"| air
+    human -->|"drinks"| water
+    human -->|"slays"| dragon
+    tree -->|"shelters"| wolf
+    tree -->|"outlives"| sponge
+    tree -->|"becomes"| paper
+    tree -->|"produces"| air
+    tree -->|"drinks"| water
+    tree -->|"shelters"| dragon
+    tree -->|"imprisons"| devil
+    wolf -->|"chews"| sponge
+    wolf -->|"chews"| paper
+    wolf -->|"breathes"| air
+    wolf -->|"drinks"| water
+    wolf -->|"outruns"| dragon
+    wolf -->|"bites"| devil
+    wolf -->|"outruns"| lightning
+    sponge -->|"soaks"| paper
+    sponge -->|"uses pockets of"| air
+    sponge -->|"absorbs"| water
+    sponge -->|"cleanses"| dragon
+    sponge -->|"cleanses"| devil
+    sponge -->|"conducts"| lightning
+    sponge -->|"cleans"| gun
+    paper -->|"fans"| air
+    paper -->|"floats on"| water
+    paper -->|"rebukes"| dragon
+    paper -->|"rebukes"| devil
+    paper -->|"defines"| lightning
+    paper -->|"outlaws"| gun
+    paper -->|"covers"| rock
+    air -->|"evaporates"| water
+    air -->|"freezes"| dragon
+    air -->|"chokes"| devil
+    air -->|"creates"| lightning
+    air -->|"tarnishes"| gun
+    air -->|"erodes"| rock
+    air -->|"extinguishes"| fire
+    water -->|"drowns"| dragon
+    water -->|"drowns"| devil
+    water -->|"conducts"| lightning
+    water -->|"rusts"| gun
+    water -->|"erodes"| rock
+    water -->|"extinguishes"| fire
+    water -->|"rusts"| scissors
+    dragon -->|"commands"| devil
+    dragon -->|"breathes"| lightning
+    dragon -->|"resists"| gun
+    dragon -->|"rests on"| rock
+    dragon -->|"breathes"| fire
+    dragon -->|"resists"| scissors
+    dragon -->|"spawns"| snake
+    devil -->|"casts"| lightning
+    devil -->|"resists"| gun
+    devil -->|"hurls"| rock
+    devil -->|"breathes"| fire
+    devil -->|"resists"| scissors
+    devil -->|"eats"| snake
+    devil -->|"possesses"| human
+    lightning -->|"melts"| gun
+    lightning -->|"splits"| rock
+    lightning -->|"ignites"| fire
+    lightning -->|"melts"| scissors
+    lightning -->|"strikes"| snake
+    lightning -->|"strikes"| human
+    lightning -->|"splits"| tree
+    gun -->|"targets"| rock
+    gun -->|"fires"| fire
+    gun -->|"outclasses"| scissors
+    gun -->|"shoots"| snake
+    gun -->|"shoots"| human
+    gun -->|"targets"| tree
+    gun -->|"shoots"| wolf
     style rock fill:#fed7aa,stroke:#334155,color:#111827
     style paper fill:#bae6fd,stroke:#334155,color:#111827
     style scissors fill:#fbcfe8,stroke:#334155,color:#111827
