@@ -1,0 +1,407 @@
+; Shared engine for the five- and fifteen-species models.
+; Agents are turtles; patches are spatial cells. Both world axes wrap.
+
+turtles-own [species-id]
+globals [
+  species-names species-colors species-shapes species-counts extinction-steps
+  dominance-matrix cluster-boxes actual-cluster-gap total-population living-species
+  actual-seed initial-counts actual-layout kill-used? step-limit record-history?
+  population-history initial-config run-id run-started-at run-export-prefix
+  step-deaths total-deaths step-encounters total-encounters
+  step-conversions total-conversions finished? run-status last-log-step
+]
+
+to startup
+  setup
+end
+
+to setup
+  validate-parameters
+  clear-all
+  set species-names ruleset-species
+  set species-colors ruleset-colors
+  set species-shapes ruleset-shapes
+  let n length species-names
+  set dominance-matrix n-values n [i -> n-values n [j ->
+    ifelse-value (i = j) [0] [ifelse-value (((j - i) mod n) <= ((n - 1) / 2)) [1] [-1]]]]
+  set actual-seed seed
+  set actual-layout initial-layout
+  set kill-used? kill-?
+  set step-limit max-steps
+  set record-history? save-history?
+  set initial-counts n-values n [agents-per-species]
+  set extinction-steps n-values n [-1]
+  set run-started-at date-and-time
+  set run-id word (format-run-timestamp run-started-at) (word "-" variant-id)
+  set run-export-prefix ""
+  set population-history []
+  set last-log-step -1
+  set finished? false
+  set run-status "running"
+  random-seed actual-seed
+  resize-world 0 (world-side - 1) 0 (world-side - 1)
+  set-patch-size (750 / world-side)
+  set cluster-boxes layout-boxes world-side agents-per-species
+  set actual-cluster-gap minimum-box-gap cluster-boxes world-side
+  ask patches [set pcolor black]
+  foreach range n [i ->
+    create-turtles agents-per-species [set species-id i set size 1.4 apply-appearance]
+  ]
+  ifelse actual-layout = "random" [
+    let sites shuffle (sort (n-of (count turtles) patches))
+    (foreach (sort turtles) sites [[agent site] -> ask agent [move-to site]])
+  ] [
+    foreach range n [i ->
+      let box item i cluster-boxes
+      let offset 0
+      foreach sort (turtles with [species-id = i]) [agent ->
+        ask agent [setxy ((item 0 box) + offset mod (item 2 box))
+          ((item 1 box) + floor (offset / (item 2 box)))]
+        set offset offset + 1
+      ]
+    ]
+  ]
+  update-counts
+  capture-initial-config
+  reset-ticks
+  ; Dynamic pens keep the same species colors in the view and the plots.
+  set-current-plot "Population by species"
+  foreach range n [i ->
+    create-temporary-plot-pen item i species-names
+    set-plot-pen-color item i species-colors
+  ]
+  if show-log? [
+    output-print (word "Run: " run-id " | Seed: " actual-seed
+      " | World: " world-width " x " world-height)
+    output-print csv:to-row population-header
+  ]
+  record-step
+  check-finish
+end
+
+to apply-appearance
+  set color item species-id species-colors
+  set shape item species-id species-shapes
+end
+
+to-report species-beats? [a b]
+  report item b (item a dominance-matrix) = 1
+end
+
+to go
+  if finished? [stop]
+  set step-deaths 0
+  set step-conversions 0
+  set step-encounters 0
+  ask turtles [move-to one-of neighbors]
+  resolve-encounters
+  set total-deaths total-deaths + step-deaths
+  set total-conversions total-conversions + step-conversions
+  set total-encounters total-encounters + step-encounters
+  update-counts
+  tick
+  foreach range length species-names [i ->
+    if item i species-counts = 0 and item i extinction-steps = -1 [
+      set extinction-steps replace-item i extinction-steps ticks
+    ]
+  ]
+  record-step
+  check-finish
+end
+
+to resolve-encounters
+  ; All move first. Disjoint shuffled pairs: at most one duel per agent/tick.
+  ask (patch-set [patch-here] of turtles) with [count turtles-here > 1] [
+    let waiting shuffle sort turtles-here
+    while [length waiting >= 2] [
+      let a first waiting
+      let b item 1 waiting
+      set waiting sublist waiting 2 length waiting
+      set step-encounters step-encounters + 1
+      if [species-id] of a != [species-id] of b [
+        let victor a
+        let defeated b
+        if not species-beats? ([species-id] of a) ([species-id] of b) [
+          set victor b set defeated a
+        ]
+        ifelse kill-used? [
+          ask defeated [die]
+          set step-deaths step-deaths + 1
+        ] [
+          let winning-id [species-id] of victor
+          ask defeated [set species-id winning-id apply-appearance]
+          set step-conversions step-conversions + 1
+        ]
+      ]
+    ]
+  ]
+end
+
+to update-counts
+  set species-counts n-values (length species-names) [i -> count turtles with [species-id = i]]
+  set total-population sum species-counts
+  set living-species length filter [n -> n > 0] species-counts
+end
+
+to-report population-header
+  report sentence (fput "step" species-names)
+    ["total" "living_species" "step_deaths" "total_deaths" "step_encounters"
+      "total_encounters" "step_conversions" "total_conversions"]
+end
+
+to-report population-row
+  report sentence (fput ticks species-counts)
+    (list total-population living-species step-deaths total-deaths
+      step-encounters total-encounters step-conversions total-conversions)
+end
+
+to record-step
+  if record-history? [set population-history lput population-row population-history]
+  if show-log? and ticks mod log-every = 0 [
+    output-print csv:to-row population-row
+    set last-log-step ticks
+  ]
+  set-current-plot "Population by species"
+  foreach range length species-names [i ->
+    set-current-plot-pen item i species-names
+    plotxy ticks item i species-counts
+  ]
+  set-current-plot "Total population"
+  set-current-plot-pen "Total"
+  plotxy ticks total-population
+end
+
+to check-finish
+  if living-species <= 1 or ticks >= step-limit [
+    set finished? true
+    set run-status ifelse-value (living-species = 1) ["fixation"] ["step-limit"]
+    if show-log? [
+      if last-log-step != ticks [output-print csv:to-row population-row]
+      print-summary
+    ]
+  ]
+end
+
+to go-for-horizon
+  if ticks >= step-limit [stop]
+  set finished? false
+  go
+  if ticks < step-limit [
+    set finished? false
+    set run-status ifelse-value (living-species = 1) ["running-after-fixation"] ["running"]
+  ]
+end
+
+to go-for-outcome
+  go
+  if definitive-winner != "unresolved" and not finished? [
+    set finished? true set run-status "winner-inferred"
+  ]
+end
+
+to-report live-species-ids
+  report filter [i -> item i species-counts > 0] range length species-names
+end
+
+to-report winner
+  if living-species != 1 [report "unresolved"]
+  report item (first live-species-ids) species-names
+end
+
+to-report definitive-winner
+  ; First extinction alone is insufficient when more than three species start.
+  let alive live-species-ids
+  let dominant filter [i -> empty? filter [j -> i != j and not species-beats? i j] alive] alive
+  if length dominant = 1 [report item (first dominant) species-names]
+  report "unresolved"
+end
+
+to-report first-loss-step
+  let observed filter [t -> t >= 0] extinction-steps
+  if empty? observed [report -1]
+  report min observed
+end
+
+to-report first-losers
+  if first-loss-step < 0 [report []]
+  report map [i -> item i species-names]
+    filter [i -> item i extinction-steps = first-loss-step] range length species-names
+end
+
+to-report outcome-basis
+  if living-species = 1 [report "observed-fixation"]
+  if definitive-winner != "unresolved" [report "inferred-dominates-all-survivors"]
+  report "unresolved"
+end
+
+to print-summary
+  output-print (word "Status: " run-status " | Steps: " ticks " | Species: " living-species
+    " | Total: " total-population)
+  output-print (word "Counts (" csv:to-row species-names "): " csv:to-row species-counts)
+  output-print (word "First loser(s): " first-losers " at " first-loss-step
+    " | Definitive winner: " definitive-winner " | " outcome-basis)
+  output-print (word "Deaths: " total-deaths " | Conversions: " total-conversions
+    " | Encounters: " total-encounters)
+end
+
+; Equal angular spacing on an interior ring, fixed ten-column rectangles.
+to-report layout-boxes [side population]
+  let n length ruleset-species
+  let columns min (list 10 population)
+  let rows ceiling (population / columns)
+  let midpoint (side - 1) / 2
+  report n-values n [i -> (list
+    (round (midpoint + 0.35 * side * sin (360 * i / n) - (columns - 1) / 2))
+    (round (midpoint + 0.35 * side * cos (360 * i / n) - (rows - 1) / 2))
+    columns rows)]
+end
+
+to-report periodic-box-gap [a b side]
+  ; Shortest Euclidean distance between occupied patch centers in two boxes.
+  let center-dx abs ((item 0 a) + ((item 2 a) - 1) / 2 - (item 0 b) - ((item 2 b) - 1) / 2)
+  let center-dy abs ((item 1 a) + ((item 3 a) - 1) / 2 - (item 1 b) - ((item 3 b) - 1) / 2)
+  let gx max (list 0 ((min (list center-dx (side - center-dx))) - ((item 2 a) + (item 2 b) - 2) / 2))
+  let gy max (list 0 ((min (list center-dy (side - center-dy))) - ((item 3 a) + (item 3 b) - 2) / 2))
+  report sqrt (gx * gx + gy * gy)
+end
+
+to-report minimum-box-gap [boxes side]
+  let gaps []
+  while [length boxes > 1] [
+    let a first boxes
+    set boxes but-first boxes
+    foreach boxes [b -> set gaps lput (periodic-box-gap a b side) gaps]
+  ]
+  report min gaps
+end
+
+to-report layout-fits? [side]
+  if agents-per-species * length ruleset-species > side * side [report false]
+  if initial-layout = "random" [report true]
+  let boxes layout-boxes side agents-per-species
+  if not empty? filter [box -> (item 0 box) < 1 or (item 1 box) < 1 or
+    ((item 0 box) + (item 2 box)) >= side or ((item 1 box) + (item 3 box)) >= side] boxes [report false]
+  report minimum-box-gap boxes side >= min-cluster-gap
+end
+
+to validate-parameters
+  foreach (list agents-per-species world-side max-steps log-every seed min-cluster-gap) [n ->
+    if n != floor n [error "Population, world side, steps, interval, seed and gap must be integers."]
+  ]
+  if agents-per-species < 1 [error "agents-per-species must be positive."]
+  if min-cluster-gap < 1 [error "min-cluster-gap must be at least one patch."]
+  if max-steps < 0 or log-every < 1 [error "Invalid step limit or log interval."]
+  if seed < -2147483648 or seed > 2147483647 [error "Seed must be a signed 32-bit integer."]
+  if not member? initial-layout ["rectangular-clusters" "random"] [error "Unknown initial layout."]
+  if auto-world-size? [
+    ; At most 3% initial occupancy, then enlarge to satisfy periodic spacing.
+    set world-side max (list 30 ceiling sqrt (agents-per-species * length ruleset-species / 0.03))
+    while [not layout-fits? world-side] [set world-side world-side + 1]
+  ]
+  if world-side < 3 [error "world-side must be at least three."]
+  if not layout-fits? world-side [error "Increase world-side, reduce population or reduce min-cluster-gap."]
+end
+
+to capture-initial-config
+  with-local-randomness [
+    set initial-config (list ["parameter" "value"]
+      (list "schema_version" "cyclic-1") (list "ruleset" variant-id)
+      (list "run_id" run-id) (list "started_at_local" run-started-at)
+      (list "timestamp_basis" "NetLogo system local time")
+      (list "netlogo_version" netlogo-version) (list "seed" actual-seed)
+      (list "species_order_csv" csv:to-row species-names)
+      (list "initial_counts_csv" csv:to-row initial-counts)
+      (list "initial_total_agents" total-population)
+      (list "world_width" world-width) (list "world_height" world-height)
+      (list "world_patch_count" count patches)
+      (list "initial_agents_per_patch" (total-population / count patches))
+      (list "automatic_world_size" auto-world-size?)
+      (list "wrap_x" is-patch? patch (max-pxcor + 1) min-pycor)
+      (list "wrap_y" is-patch? patch min-pxcor (max-pycor + 1))
+      (list "layout" actual-layout) (list "layout_radius_fraction" 0.35)
+      (list "requested_min_cluster_gap" min-cluster-gap)
+      (list "actual_min_cluster_gap" (ifelse-value (actual-layout = "rectangular-clusters") [actual-cluster-gap] ["not-applicable"]))
+      (list "step_limit" step-limit) (list "save_history" record-history?)
+      (list "interaction_mode" ifelse-value kill-used? ["kill"] ["convert"])
+      (list "movement" "uniform 8-neighbor choice; all move before encounters")
+      (list "encounters" "random disjoint pairs per occupied patch; ties unchanged")
+      (list "dominance" "each species beats next (n-1)/2 in species_order_csv")
+      (list "view_side_pixels" 750))
+    foreach range length species-names [i ->
+      let label-name item i species-names
+      set initial-config sentence initial-config (list
+        (list (word "initial_" label-name) item i initial-counts)
+        (list (word "occupied_patches_" label-name) count patches with [any? turtles-here with [species-id = i]])
+        (list (word "beats_" label-name) csv:to-row (map [j -> item j species-names]
+          filter [j -> species-beats? i j] range length species-names))
+        (list (word "shape_" label-name) item i species-shapes)
+        (list (word "color_" label-name) item i species-colors)
+        (list (word "formation_" label-name) (ifelse-value (actual-layout = "rectangular-clusters")
+          [csv:to-row item i cluster-boxes] ["not-applicable"])))
+    ]
+  ]
+end
+
+to save-run
+  if run-export-prefix = "" [set run-export-prefix available-export-prefix "runs"]
+  export-results run-export-prefix
+  output-print (word "Saved: " run-export-prefix "-{populations,summary,config}.csv")
+end
+
+to-report available-export-prefix [directory]
+  let base-name word (word directory "/") run-id
+  let candidate base-name
+  let suffix 0
+  while [file-exists? (word candidate "-populations.csv") or
+    file-exists? (word candidate "-summary.csv") or file-exists? (word candidate "-config.csv")] [
+    set suffix suffix + 1
+    set candidate word base-name (word "_" suffix)
+  ]
+  report candidate
+end
+
+to export-results [prefix]
+  if not record-history? [error "Enable save-history? and run Setup before exporting."]
+  csv:to-file (word prefix "-populations.csv") fput population-header population-history
+  let header sentence ["run_id" "ruleset" "seed" "steps" "status" "winner" "definitive_winner"
+    "outcome_basis" "first_losers" "first_loss_step" "total" "living_species" "deaths" "conversions"
+    "encounters" "layout" "interaction_mode" "width" "height"] species-names
+  let values sentence (list run-id variant-id actual-seed ticks run-status winner definitive-winner
+    outcome-basis (csv:to-row first-losers) first-loss-step total-population living-species
+    total-deaths total-conversions total-encounters actual-layout
+    (ifelse-value kill-used? ["kill"] ["convert"]) world-width world-height) species-counts
+  csv:to-file (word prefix "-summary.csv") (list header values)
+  csv:to-file (word prefix "-config.csv") initial-config
+end
+
+to-report format-run-timestamp [date-text]
+  ; Java localizes both month names and AM/PM, e.g. "p. m." and "dic.".
+  ; Read the final date token separately; do not assume fixed field offsets.
+  let date-start length date-text - 1
+  while [date-start > 0 and substring date-text (date-start - 1) date-start != " "] [
+    set date-start date-start - 1
+  ]
+  let date-part substring date-text date-start length date-text
+  let first-dash position "-" date-part
+  if first-dash = false [error "Cannot parse NetLogo date-and-time date."]
+  let day-text substring date-part 0 first-dash
+  let month-year substring date-part (first-dash + 1) length date-part
+  let last-dash position "-" month-year
+  if last-dash = false [error "Cannot parse NetLogo date-and-time month."]
+  let month-text substring month-year 0 last-dash
+  set month-text remove "." month-text
+  let months [["Jan" "jan" "ene" "Ene"] ["Feb" "feb"] ["Mar" "mar"] ["Apr" "apr" "abr" "Abr"] ["May" "may"] ["Jun" "jun"] ["Jul" "jul"] ["Aug" "aug" "ago" "Ago"] ["Sep" "sep" "sept" "Sept"] ["Oct" "oct"] ["Nov" "nov"] ["Dec" "dec" "dic" "Dic"]]
+  let matches filter [i -> member? month-text item i months] range 12
+  if empty? matches [error (word "Unsupported month in NetLogo date: " month-text)]
+  let year-text substring month-year (last-dash + 1) length month-year
+  let hour (read-from-string substring date-text 0 2) mod 12
+  let period-text substring date-text 12 date-start
+  if member? "p" period-text or member? "P" period-text [set hour hour + 12]
+  report (word year-text "-" (two-digits (first matches + 1)) "-" day-text "_"
+    (two-digits hour) "-" (substring date-text 3 5) "-"
+    (substring date-text 6 8) "-" (substring date-text 9 12))
+end
+
+to-report two-digits [number]
+  report word (ifelse-value (number < 10) ["0"] [""]) number
+end

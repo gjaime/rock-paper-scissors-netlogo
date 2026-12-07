@@ -307,17 +307,33 @@ to export-results [prefix]
   csv:to-file (word prefix "-config.csv") initial-config
 end
 
-; NetLogo supplies a fixed English date format, e.g.
-; "08:20:57.116 PM 06-Dec-2026". Emit a portable, sortable local timestamp.
+; Emit a sortable local timestamp with English or Spanish regional settings.
 to-report format-run-timestamp [date-text]
-  let months ["Jan" "Feb" "Mar" "Apr" "May" "Jun" "Jul" "Aug" "Sep" "Oct" "Nov" "Dec"]
-  let month-index position (substring date-text 19 22) months
-  if month-index = false [error "Unexpected NetLogo date-and-time format."]
-  let hour (read-from-string (substring date-text 0 2)) mod 12
-  if substring date-text 13 15 = "PM" [set hour hour + 12]
-  report (word (substring date-text 23 27) "-" (two-digits (month-index + 1)) "-"
-    (substring date-text 16 18) "_" (two-digits hour) "-"
-    (substring date-text 3 5) "-" (substring date-text 6 8) "-" (substring date-text 9 12))
+  ; Java localizes both month names and AM/PM, e.g. "p. m." and "dic.".
+  ; Read the final date token separately; do not assume fixed field offsets.
+  let date-start length date-text - 1
+  while [date-start > 0 and substring date-text (date-start - 1) date-start != " "] [
+    set date-start date-start - 1
+  ]
+  let date-part substring date-text date-start length date-text
+  let first-dash position "-" date-part
+  if first-dash = false [error "Cannot parse NetLogo date-and-time date."]
+  let day-text substring date-part 0 first-dash
+  let month-year substring date-part (first-dash + 1) length date-part
+  let last-dash position "-" month-year
+  if last-dash = false [error "Cannot parse NetLogo date-and-time month."]
+  let month-text substring month-year 0 last-dash
+  set month-text remove "." month-text
+  let months [["Jan" "jan" "ene" "Ene"] ["Feb" "feb"] ["Mar" "mar"] ["Apr" "apr" "abr" "Abr"] ["May" "may"] ["Jun" "jun"] ["Jul" "jul"] ["Aug" "aug" "ago" "Ago"] ["Sep" "sep" "sept" "Sept"] ["Oct" "oct"] ["Nov" "nov"] ["Dec" "dec" "dic" "Dic"]]
+  let matches filter [i -> member? month-text item i months] range 12
+  if empty? matches [error (word "Unsupported month in NetLogo date: " month-text)]
+  let year-text substring month-year (last-dash + 1) length month-year
+  let hour (read-from-string substring date-text 0 2) mod 12
+  let period-text substring date-text 12 date-start
+  if member? "p" period-text or member? "P" period-text [set hour hour + 12]
+  report (word year-text "-" (two-digits (first matches + 1)) "-" day-text "_"
+    (two-digits hour) "-" (substring date-text 3 5) "-"
+    (substring date-text 6 8) "-" (substring date-text 9 12))
 end
 
 to-report two-digits [number]

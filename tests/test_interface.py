@@ -45,5 +45,29 @@ class InterfaceTests(unittest.TestCase):
             self.assertGreaterEqual(int(plot.get('height')), 350)
 
 
+class ExtendedInterfaceTests(unittest.TestCase):
+    def test_extended_models_have_requested_defaults_and_valid_controls(self):
+        for filename, population, side in [('rock-paper-scissors-lizard-spock.nlogox', 150, 159),
+                                            ('rock-paper-scissors-15.nlogox', 100, 295)]:
+            with self.subTest(model=filename):
+                root = ET.parse(MODEL.with_name(filename)).getroot()
+                widgets = root.find('widgets')
+                controls = {w.get('variable'): w for w in widgets
+                            if w.tag in ('slider', 'switch', 'chooser')}
+                for name, control in controls.items():
+                    self.assertEqual(control.get('display'), name)
+                self.assertEqual(float(controls['agents-per-species'].get('default')), population)
+                self.assertEqual(float(controls['world-side'].get('default')), side)
+                self.assertEqual(float(controls['min-cluster-gap'].get('default')), 30)
+                self.assertEqual(widgets.find('view').get('wrappingAllowedX'), 'true')
+                self.assertEqual(widgets.find('view').get('wrappingAllowedY'), 'true')
+                self.assertAlmostEqual(float(widgets.find('view').get('patchSize')) * side, 750)
+                for plot in widgets.findall('plot'):
+                    self.assertGreaterEqual(int(plot.get('width')), 850)
+                    self.assertGreaterEqual(int(plot.get('height')), 350)
+                shape_names = {shape.get('name') for shape in root.find('turtleShapes')}
+                self.assertTrue({'circle', 'square', 'x', 'lizard', 'spock', 'water'} <= shape_names)
+
+
 if __name__ == '__main__':
     unittest.main()
