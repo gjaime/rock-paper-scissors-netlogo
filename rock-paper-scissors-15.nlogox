@@ -1,0 +1,375 @@
+<?xml version='1.0' encoding='utf-8'?>
+<model version="NetLogo 7.0.4" snapToGrid="true">
+  <code>extensions [csv]
+__includes ["models/rulesets.nls" "models/cyclic-competition.nls"]
+
+to-report variant-id
+  report "rps15"
+end
+</code>
+  <widgets>
+    <view x="270" wrappingAllowedX="true" y="10" frameRate="30.0" minPycor="0" height="758" showTickCounter="true" patchSize="2.542372881355932" fontSize="12" wrappingAllowedY="true" width="758" tickCounterLabel="steps" maxPycor="294" updateMode="1" maxPxcor="294" minPxcor="0" />
+    <button x="10" y="10" height="40" disableUntilTicks="false" forever="false" kind="Observer" width="80" display="Setup">setup</button>
+    <button x="95" y="10" height="40" disableUntilTicks="true" forever="true" kind="Observer" width="80" display="Run / pause">go</button>
+    <button x="180" y="10" height="40" disableUntilTicks="true" forever="false" kind="Observer" width="80" display="Step">go</button>
+    <slider x="10" step="1" y="170" max="1500" width="250" display="world-side" height="50" min="5" direction="Horizontal" default="295.0" variable="world-side" />
+    <input x="10" multiline="false" y="275" height="60" variable="seed" type="number" width="250">42.0</input>
+    <input x="10" multiline="false" y="340" height="60" variable="max-steps" type="number" width="250">30000.0</input>
+    <input x="10" multiline="false" y="405" height="60" variable="log-every" type="number" width="250">100.0</input>
+    <switch x="10" y="475" height="40" on="true" variable="show-log?" width="250" display="show-log?" />
+    <switch x="10" y="520" height="40" on="true" variable="save-history?" width="250" display="save-history?" />
+    <button x="10" y="680" height="40" disableUntilTicks="false" forever="false" kind="Observer" width="250" display="New seed and setup">set seed new-seed
+setup</button>
+    <button x="10" y="725" height="40" disableUntilTicks="true" forever="false" kind="Observer" width="250" display="Show summary">print-summary</button>
+    <button x="10" y="770" height="40" disableUntilTicks="true" forever="false" kind="Observer" width="250" display="Save run CSV">save-run</button>
+    <monitor x="270" precision="0" y="790" height="70" fontSize="11" width="180" display="Total">total-population</monitor>
+    <monitor x="1050" precision="0" y="790" height="70" fontSize="11" width="270" display="Status">run-status</monitor>
+    <monitor x="1325" precision="0" y="790" height="70" fontSize="11" width="270" display="Definitive winner">definitive-winner</monitor>
+    <monitor x="1600" precision="0" y="790" height="70" fontSize="11" width="300" display="Deaths">total-deaths</monitor>
+    <plot x="1050" autoPlotX="true" yMax="100.0" autoPlotY="true" yAxis="Agents" y="10" xMin="0.0" height="350" legend="true" xMax="100.0" yMin="0.0" width="850" xAxis="Step" display="Population by species">
+      <setup />
+      <update />
+    </plot>
+    <plot x="1050" autoPlotX="true" yMax="1500.0" autoPlotY="true" yAxis="Agents" y="390" xMin="0.0" height="350" legend="true" xMax="100.0" yMin="0.0" width="850" xAxis="Step" display="Total population">
+      <setup />
+      <update />
+      <pen interval="1.0" mode="0" display="Total" color="-16777216" legend="true">
+        <setup />
+        <update />
+      </pen>
+    </plot>
+    <output x="270" y="880" height="300" fontSize="11" width="1630" />
+    <note x="270" y="1190" backgroundDark="0" fontSize="12" width="1630" markdown="false" height="40" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Setup freezes the rules and layout. Cluster spacing includes periodic seams. Save run CSV writes timestamped files into runs/.</note>
+    <switch x="10" y="225" height="40" on="true" variable="auto-world-size?" width="250" display="auto-world-size?" />
+    <chooser x="10" y="610" height="60" variable="initial-layout" current="0" width="250" display="initial-layout">
+      <choice type="string" value="rectangular-clusters" />
+      <choice type="string" value="random" />
+    </chooser>
+    <switch x="10" y="565" height="40" on="true" variable="kill-?" width="250" display="kill-?" />
+    <monitor x="10" precision="0" y="825" height="70" fontSize="11" width="250" display="Conversions">total-conversions</monitor>
+    <slider x="10" y="60" width="250" height="50" display="agents-per-species" variable="agents-per-species" min="1" max="500" step="1" direction="Horizontal" default="100.0" />
+    <slider x="10" y="115" width="250" height="50" display="min-cluster-gap" variable="min-cluster-gap" min="1" max="100" step="1" direction="Horizontal" default="30.0" />
+    <monitor x="455" y="790" width="180" height="70" precision="0" fontSize="11" display="Living species">living-species</monitor>
+    <monitor x="640" y="790" width="365" height="70" precision="0" fontSize="11" display="World side / minimum cluster gap">(word world-width " / " ifelse-value (actual-layout = "random") ["n/a"] [precision actual-cluster-gap 2])</monitor>
+  </widgets>
+  <info>## Rock, Paper, Scissors — 15 species
+
+An academic spatial population simulation for NetLogo 7.0.4.
+
+Defaults: 100 agents per species; periodic 295 x 295 universe.
+Choose rectangular-clusters or random placement. Setup, then Run / pause.
+The clusters have ten columns and equally spaced centers on an interior ring.
+Automatic sizing targets at most 3% overall occupancy and at least 30 patches
+between every pair of rectangles, measured through periodic seams too.
+
+kill-? on: eliminate the loser. Off: convert it, conserving the initial total.
+The population plot legend identifies the species. Every agent moves to one
+of eight neighboring patches uniformly before disjoint encounters are paired.
+
+Save run CSV writes populations, summary and frozen initial settings into
+runs/ beside this model, named with the Setup timestamp and ruleset.
+A first extinction alone does not imply a winner with 5 or 15 species.
+A winner is inferred only when it defeats every other surviving species.
+
+Rules: Sam Kass / Karen Bryla (RPSLS), David C. Lovelace (RPS-15).
+https://www.samkass.com/theories/RPSSL.html
+https://www.umop.com/rps15.htm
+
+## Español
+
+100 agentes por especie; universo periódico de 295 x 295.
+Elige clusters rectangulares o distribución aleatoria, pulsa Setup y Run / pause.
+kill-? encendido aniquila; apagado convierte y conserva la población total.
+Save run CSV guarda los tres archivos con timestamp en runs/.
+La primera extinción no determina por sí sola al ganador en estas variantes.
+</info>
+  <turtleShapes>
+    <shape name="default" rotatable="true" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="0" />
+        <point x="0" y="300" />
+        <point x="150" y="225" />
+        <point x="300" y="300" />
+      </polygon>
+    </shape>
+    <shape name="circle" rotatable="false" editableColorIndex="0">
+      <circle x="0" y="0" marked="true" color="-1920102913" diameter="300" filled="true" />
+    </shape>
+    <shape name="square" rotatable="false" editableColorIndex="0">
+      <rectangle endX="270" startY="30" marked="true" color="-1920102913" endY="270" startX="30" filled="true" />
+    </shape>
+    <shape name="triangle" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="30" />
+        <point x="15" y="270" />
+        <point x="285" y="270" />
+      </polygon>
+    </shape>
+    <shape name="x" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="40" y="0" />
+        <point x="150" y="110" />
+        <point x="260" y="0" />
+        <point x="300" y="40" />
+        <point x="190" y="150" />
+        <point x="300" y="260" />
+        <point x="260" y="300" />
+        <point x="150" y="190" />
+        <point x="40" y="300" />
+        <point x="0" y="260" />
+        <point x="110" y="150" />
+        <point x="0" y="40" />
+      </polygon>
+    </shape>
+    <shape name="lizard" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="10" />
+        <point x="180" y="85" />
+        <point x="265" y="45" />
+        <point x="230" y="125" />
+        <point x="290" y="180" />
+        <point x="205" y="175" />
+        <point x="180" y="250" />
+        <point x="150" y="205" />
+        <point x="105" y="290" />
+        <point x="110" y="190" />
+        <point x="20" y="215" />
+        <point x="70" y="140" />
+        <point x="25" y="70" />
+        <point x="115" y="100" />
+      </polygon>
+    </shape>
+    <shape name="spock" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="35" y="270" />
+        <point x="30" y="135" />
+        <point x="70" y="75" />
+        <point x="95" y="160" />
+        <point x="100" y="20" />
+        <point x="130" y="15" />
+        <point x="145" y="140" />
+        <point x="175" y="15" />
+        <point x="205" y="25" />
+        <point x="190" y="155" />
+        <point x="235" y="70" />
+        <point x="265" y="85" />
+        <point x="225" y="215" />
+        <point x="205" y="270" />
+      </polygon>
+    </shape>
+    <shape name="fire" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="65" y="270" />
+        <point x="25" y="190" />
+        <point x="85" y="100" />
+        <point x="105" y="175" />
+        <point x="170" y="15" />
+        <point x="195" y="145" />
+        <point x="240" y="85" />
+        <point x="280" y="200" />
+        <point x="225" y="270" />
+      </polygon>
+    </shape>
+    <shape name="snake" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="25" y="25" />
+        <point x="260" y="25" />
+        <point x="280" y="90" />
+        <point x="85" y="110" />
+        <point x="85" y="160" />
+        <point x="260" y="175" />
+        <point x="260" y="270" />
+        <point x="35" y="270" />
+        <point x="20" y="220" />
+        <point x="205" y="220" />
+        <point x="205" y="205" />
+        <point x="35" y="185" />
+        <point x="25" y="70" />
+        <point x="225" y="65" />
+      </polygon>
+    </shape>
+    <shape name="human" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="120" y="100" />
+        <point x="180" y="100" />
+        <point x="270" y="160" />
+        <point x="250" y="190" />
+        <point x="180" y="150" />
+        <point x="180" y="200" />
+        <point x="235" y="280" />
+        <point x="195" y="295" />
+        <point x="150" y="225" />
+        <point x="105" y="295" />
+        <point x="65" y="280" />
+        <point x="120" y="200" />
+        <point x="120" y="150" />
+        <point x="50" y="190" />
+        <point x="30" y="160" />
+      </polygon>
+      <circle x="110" y="10" diameter="80" color="-1920102913" filled="true" marked="true" />
+    </shape>
+    <shape name="tree" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="5" />
+        <point x="275" y="145" />
+        <point x="220" y="145" />
+        <point x="290" y="225" />
+        <point x="175" y="225" />
+        <point x="175" y="295" />
+        <point x="125" y="295" />
+        <point x="125" y="225" />
+        <point x="10" y="225" />
+        <point x="80" y="145" />
+        <point x="25" y="145" />
+      </polygon>
+    </shape>
+    <shape name="wolf" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="25" y="15" />
+        <point x="110" y="65" />
+        <point x="190" y="65" />
+        <point x="275" y="15" />
+        <point x="250" y="160" />
+        <point x="205" y="245" />
+        <point x="150" y="290" />
+        <point x="95" y="245" />
+        <point x="50" y="160" />
+      </polygon>
+    </shape>
+    <shape name="sponge" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="20" y="40" />
+        <point x="100" y="15" />
+        <point x="180" y="40" />
+        <point x="280" y="20" />
+        <point x="270" y="120" />
+        <point x="290" y="210" />
+        <point x="240" y="280" />
+        <point x="155" y="260" />
+        <point x="60" y="290" />
+        <point x="10" y="220" />
+        <point x="35" y="130" />
+      </polygon>
+    </shape>
+    <shape name="air" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="10" y="40" />
+        <point x="245" y="40" />
+        <point x="290" y="75" />
+        <point x="245" y="110" />
+        <point x="10" y="110" />
+        <point x="10" y="80" />
+        <point x="235" y="80" />
+        <point x="250" y="75" />
+        <point x="235" y="70" />
+        <point x="10" y="70" />
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="30" y="145" />
+        <point x="210" y="145" />
+        <point x="210" y="185" />
+        <point x="30" y="185" />
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="70" y="225" />
+        <point x="275" y="225" />
+        <point x="275" y="265" />
+        <point x="70" y="265" />
+      </polygon>
+    </shape>
+    <shape name="water" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="10" />
+        <point x="250" y="155" />
+        <point x="275" y="215" />
+        <point x="245" y="275" />
+        <point x="150" y="295" />
+        <point x="55" y="275" />
+        <point x="25" y="215" />
+        <point x="50" y="155" />
+      </polygon>
+    </shape>
+    <shape name="dragon" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="15" />
+        <point x="180" y="100" />
+        <point x="285" y="50" />
+        <point x="230" y="145" />
+        <point x="285" y="250" />
+        <point x="190" y="205" />
+        <point x="150" y="290" />
+        <point x="110" y="205" />
+        <point x="15" y="250" />
+        <point x="70" y="145" />
+        <point x="15" y="50" />
+        <point x="120" y="100" />
+      </polygon>
+    </shape>
+    <shape name="devil" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="25" y="10" />
+        <point x="100" y="70" />
+        <point x="200" y="70" />
+        <point x="275" y="10" />
+        <point x="255" y="190" />
+        <point x="195" y="265" />
+        <point x="150" y="295" />
+        <point x="105" y="265" />
+        <point x="45" y="190" />
+      </polygon>
+    </shape>
+    <shape name="lightning" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="170" y="5" />
+        <point x="50" y="165" />
+        <point x="135" y="165" />
+        <point x="95" y="295" />
+        <point x="255" y="105" />
+        <point x="165" y="105" />
+        <point x="210" y="5" />
+      </polygon>
+    </shape>
+    <shape name="gun" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="20" y="55" />
+        <point x="280" y="55" />
+        <point x="280" y="125" />
+        <point x="175" y="125" />
+        <point x="175" y="170" />
+        <point x="145" y="190" />
+        <point x="115" y="190" />
+        <point x="100" y="275" />
+        <point x="25" y="275" />
+        <point x="50" y="125" />
+        <point x="20" y="125" />
+      </polygon>
+    </shape>
+  </turtleShapes>
+  <linkShapes>
+    <shape name="default" curviness="0.0">
+      <lines>
+        <line x="-0.2" visible="false">
+          <dash value="0.0" />
+          <dash value="1.0" />
+        </line>
+        <line x="0.0" visible="true">
+          <dash value="1.0" />
+          <dash value="0.0" />
+        </line>
+        <line x="0.2" visible="false">
+          <dash value="0.0" />
+          <dash value="1.0" />
+        </line>
+      </lines>
+      <indicator>
+        <shape name="link direction" rotatable="true" editableColorIndex="0">
+          <line endX="90" startY="150" marked="true" color="-1920102913" endY="180" startX="150" />
+          <line endX="210" startY="150" marked="true" color="-1920102913" endY="180" startX="150" />
+        </shape>
+      </indicator>
+    </shape>
+  </linkShapes>
+  <previewCommands>setup
+repeat 100 [go]</previewCommands>
+  <experiments />
+</model>

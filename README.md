@@ -4,6 +4,38 @@
 
 A reproducible 2D population model for **NetLogo 7.0.4**, with two initial layouts and two interaction rules. Defaults: 200 agents per species in a periodic 100 × 100 world. The interface and code are in English; the Info tab also contains Spanish instructions.
 
+**Extended models: 5 and 15 species**
+
+All three models belong to this repository. The extended variants share the agent engine in `models/cyclic-competition.nls` and the rule definitions in `models/rulesets.nls`:
+
+| Open in NetLogo | Agents per species | Initial total | Default periodic universe | Filled rectangle per species |
+| --- | ---: | ---: | --- | --- |
+| `rock-paper-scissors.nlogox` | 200 | 600 | 100 × 100 | 10 × 20, interior Y |
+| `rock-paper-scissors-lizard-spock.nlogox` | **150** | **750** | **159 × 159** | **10 × 15**, interior ring |
+| `rock-paper-scissors-15.nlogox` | **100** | **1,500** | **295 × 295** | **10 × 10**, interior ring |
+
+RPSLS was created by [Sam Kass and Karen Bryla](https://www.samkass.com/theories/RPSSL.html) and popularized by *The Big Bang Theory*. Rock defeats scissors and lizard; scissors defeat paper and lizard; paper defeats rock and Spock; lizard defeats paper and Spock; Spock defeats rock and scissors. The [15-species variant is by David C. Lovelace](https://www.umop.com/rps15.htm).
+
+Both rule sets can be represented by an ordered cycle: each species defeats the next `(n − 1) / 2` entries, wrapping at the end. The orders used here are:
+
+- **5:** rock, scissors, lizard, paper, Spock. Each has two wins and two losses.
+- **15:** rock, fire, scissors, snake, human, tree, wolf, sponge, paper, air, water, dragon, devil, lightning, gun. Each has seven wins and seven losses.
+
+In the extended models, `agents-per-species` sets the equal starting populations. `initial-layout` selects `rectangular-clusters` or `random`; `kill-?` selects elimination or conversion. Group centers are equally spaced on a circle with radius 35% of the world side. Automatic sizing targets at most 3% global occupancy, then enlarges until **every pair of rectangles is separated by at least `min-cluster-gap` (30 by default), including through the periodic boundaries**. The default minimum distances between occupied patch centers are 45 and approximately 30.48 patches. Random layouts use distinct initial patches throughout the world; automatic sizes are 159 × 159 and 224 × 224 respectively. The view remains 750 × 750 pixels in both variants.
+
+Setup freezes the seed, populations, rules and layout. **New seed and setup** starts a new seed; **Save run CSV** exports every species, counters and the full initial configuration into `runs/`, using a timestamp plus `rpsls` or `rps15`. The configuration includes the dominance rules, colors, shapes, cluster bounds, density and measured minimum cluster separation. Keep the `models/` folder beside the model files.
+
+With more than three species, **the first extinction does not generally determine the eventual winner**. A definitive winner is inferred only when one remaining species defeats every other survivor; otherwise the outcome remains unresolved. Simultaneous first extinctions are all recorded. Interactive runs stop at fixation or `max-steps` (30,000 by default); `go-for-horizon` continues to the exact limit and `go-for-outcome` can stop once a winner is inferable.
+
+The extended exports have their own species-aware analysis command:
+
+```sh
+.venv/bin/python -m analysis.analyze_cyclic_run runs/RUN-ID-rps15-populations.csv \
+  --output runs/analysis/rps15-example
+```
+
+It validates the trajectory against its frozen configuration and writes population curves, a species-fraction heatmap and a JSON summary with first losses, winner basis and final diversity. The existing `scripts.run_batch` and three-species fitting/oscillation tools below currently target the classic model. New extended batches require their own experiment configuration; opening a variant does not launch a batch.
+
 **Why build this in NetLogo?**
 
 This is an academic project for exploring how a familiar game with a few local rules can produce collective population dynamics. NetLogo lets us follow individual agents, inspect their encounters and see the resulting population curves in the same experiment. This connects the microscopic rules to macroscopic patterns, the central idea of [agent-based modeling](https://www.netlogo.org/about/).
@@ -53,6 +85,7 @@ Both recordings use 200 agents per species, rectangular Y clusters, seed 42 and 
 | Path | Contents |
 | --- | --- |
 | `rock-paper-scissors.nlogox`, `rock-paper-scissors.nls` | NetLogo model and agent rules |
+| `models/` | Shared engine and rule definitions for the 5- and 15-species models |
 | [analysis/](analysis/README.md) | Population analysis code |
 | `scripts/` | Batch simulations and GIF recording |
 | `tests/` | Automated checks |
@@ -251,6 +284,8 @@ Integration checks run against the actual NetLogo engine and bundled Java runtim
 ```
 
 Run the same command with `tests/VerifyVariants.java` and `tests/VerifyExports.java` for the layout/conversion and export checks. Run `.venv/bin/python -m unittest discover -s tests -p 'test_*.py'` for the table, interface and synthetic curve-fit tests. Checks cover both interaction rules, constant total in conversion mode, both placements, random-layout reproducibility, initial separation through periodic seams, conversion of shapes, frozen configuration, complete history, timestamped CSV files, stopping conditions and recovery of a known logistic curve.
+
+`tests/VerifyExtended.java` checks both extended models with the same Java command, passing `rock-paper-scissors-lizard-spock.nlogox` or `rock-paper-scissors-15.nlogox` instead of the classic model. It covers the requested population/world defaults, periodic cluster separation, every ordered matchup in both modes, conversion appearance, multi-species winner inference, reproducibility and dynamic CSV exports. Run the classic `VerifyExports.java` with `-Duser.language=es -Duser.country=MX` as well to exercise localized timestamps; English and Spanish month/AM-PM formats are supported.
 
 `tests/VerifyHorizon.java` checks that fixed-horizon conversion reproduces ordinary movement before fixation, retains an absorbing tail, records extinction times and stops at the exact requested step. Batch analysis tests reject incomplete histories, population loss, inconsistent counters and spontaneous reappearance, and check plateau thresholds and the bootstrap comparison.
 

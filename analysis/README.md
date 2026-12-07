@@ -6,6 +6,7 @@ Run modules from the repository root after installing `requirements-analysis.txt
 
 | Module | Purpose |
 | --- | --- |
+| `analysis.analyze_cyclic_run` | Species-aware validation, plots and outcome summaries for the 5- and 15-species models |
 | `analysis.outcomes` | First extinction, observed fixation and rule-inferred winner from a trajectory |
 | `analysis.summarize_batch` | Summaries of NetLogo BehaviorSpace tables |
 | `analysis.analyze_run` | Descriptive exponential, hyperbolic and decreasing logistic fits |
@@ -27,6 +28,8 @@ Simulation orchestration belongs to `scripts/`:
 .venv/bin/python -m scripts.run_batch --runs 200
 .venv/bin/python -m scripts.run_batch --mode convert --runs 200 --max-steps 30000
 ```
+
+The extended-model CSV format is analyzed with `python -m analysis.analyze_cyclic_run runs/RUN-ID-rps15-populations.csv`. The other analyzers and the current batch runner target the classic three-species model.
 
 Use `--help` with a module to inspect its options. `analysis.outcomes` and `analysis.summarize_batch` use only the Python standard library. Archived analysis-code snapshots preserve the package layout so they can be executed independently.
 

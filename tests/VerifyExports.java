@@ -16,6 +16,8 @@ public class VerifyExports {
         try {
             world = HeadlessWorkspace.newInstance();
             world.open(Path.of(args[0]).toAbsolutePath().toString());
+            check("2026-12-06_23-27-28-786".equals(world.report("format-run-timestamp \"11:27:28.786 p. m. 06-dic.-2026\"")), "Spanish localized month and period");
+            check("2026-01-09_00-01-02-003".equals(world.report("format-run-timestamp \"12:01:02.003 a. m. 09-ene.-2026\"")), "Spanish midnight");
             check("2026-12-06_00-01-02-003".equals(world.report("format-run-timestamp \"12:01:02.003 AM 06-Dec-2026\"")), "Midnight timestamp");
             check("2026-12-06_12-01-02-003".equals(world.report("format-run-timestamp \"12:01:02.003 PM 06-Dec-2026\"")), "Noon timestamp");
             check("2026-01-09_20-01-02-003".equals(world.report("format-run-timestamp \"08:01:02.003 PM 09-Jan-2026\"")), "Sortable timestamp fields");

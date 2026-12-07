@@ -4,6 +4,38 @@
 
 Modelo reproducible de poblaciones en 2D para **NetLogo 7.0.4**, con dos distribuciones iniciales y dos reglas de interacción. Inicia con 200 agentes por especie en un universo periódico de 100 × 100 parches. La interfaz y el código están en inglés; Info también contiene instrucciones en español.
 
+**Modelos extendidos: 5 y 15 especies**
+
+Los tres modelos forman parte de este repositorio. Las variantes extendidas comparten el motor de agentes `models/cyclic-competition.nls` y las reglas de `models/rulesets.nls`:
+
+| Abrir en NetLogo | Agentes por especie | Total inicial | Universo periódico predeterminado | Rectángulo lleno por especie |
+| --- | ---: | ---: | --- | --- |
+| `rock-paper-scissors.nlogox` | 200 | 600 | 100 × 100 | 10 × 20, Y interior |
+| `rock-paper-scissors-lizard-spock.nlogox` | **150** | **750** | **159 × 159** | **10 × 15**, anillo interior |
+| `rock-paper-scissors-15.nlogox` | **100** | **1,500** | **295 × 295** | **10 × 10**, anillo interior |
+
+RPSLS fue creado por [Sam Kass y Karen Bryla](https://www.samkass.com/theories/RPSSL.html) y popularizado por *The Big Bang Theory*. Piedra vence a tijera y lagarto; tijera vence a papel y lagarto; papel vence a piedra y Spock; lagarto vence a papel y Spock; Spock vence a piedra y tijera. La [variante de 15 especies es de David C. Lovelace](https://www.umop.com/rps15.htm).
+
+Ambas reglas se representan mediante una secuencia circular: cada especie vence a las siguientes `(n − 1) / 2`, continuando desde el principio al llegar al final. Los órdenes utilizados son:
+
+- **5:** rock, scissors, lizard, paper, Spock. Cada especie gana dos encuentros distintos y pierde otros dos.
+- **15:** rock, fire, scissors, snake, human, tree, wolf, sponge, paper, air, water, dragon, devil, lightning, gun. Cada especie vence a siete y pierde ante siete.
+
+En las variantes extendidas, `agents-per-species` controla la población inicial de cada especie. `initial-layout` selecciona `rectangular-clusters` o `random`; `kill-?` selecciona aniquilación o conversión. Los centros quedan a intervalos angulares iguales sobre un círculo de radio 35% del lado del mundo. El tamaño automático busca una ocupación global máxima de 3% y después aumenta hasta que **cada par de rectángulos esté separado al menos `min-cluster-gap` (30 por defecto), incluyendo las fronteras periódicas**. Las distancias mínimas entre centros de parches ocupados son 45 y aproximadamente 30.48. La distribución aleatoria utiliza parches iniciales distintos en todo el universo; los tamaños automáticos respectivos son 159 × 159 y 224 × 224. La ventana de observación conserva 750 × 750 píxeles.
+
+Setup congela la semilla, poblaciones, reglas y distribución. **New seed and setup** utiliza una nueva semilla; **Save run CSV** guarda todas las poblaciones, contadores y configuración inicial en `runs/`, con timestamp y sufijo `rpsls` o `rps15`. La configuración incluye las reglas de dominancia, colores, figuras, límites de los clusters, densidad y separación mínima medida. Conserva `models/` junto a los archivos del modelo.
+
+Con más de tres especies, **la primera extinción no determina en general al ganador final**. Solo se infiere un ganador definitivo cuando una especie superviviente vence a todas las demás; en otro caso el resultado sigue sin resolver. Se registran todas las primeras extinciones si coinciden en el mismo paso. La corrida interactiva termina al quedar una especie o alcanzar `max-steps` (30,000 por defecto); `go-for-horizon` continúa hasta el límite exacto y `go-for-outcome` permite detenerse cuando el ganador ya se puede deducir.
+
+Los datos extendidos tienen un analizador que reconoce todas sus especies:
+
+```sh
+.venv/bin/python -m analysis.analyze_cyclic_run runs/RUN-ID-rps15-populations.csv \
+  --output runs/analysis/rps15-example
+```
+
+Valida la trayectoria contra la configuración guardada y genera curvas de población, un mapa de fracciones por especie y un resumen JSON con primeras extinciones, fundamento del ganador y diversidad final. `scripts.run_batch` y las herramientas de ajustes/oscilaciones de tres especies descritas abajo siguen dirigidos al modelo clásico. Los lotes extendidos requieren su propia configuración experimental; abrir una variante no inicia un lote.
+
 **¿Por qué construirlo en NetLogo?**
 
 Este es un proyecto académico para explorar cómo un juego conocido, con pocas reglas locales, puede producir dinámicas colectivas de población. NetLogo permite seguir agentes individuales, observar sus encuentros y ver las curvas poblacionales dentro del mismo experimento. Así se conectan las reglas microscópicas con los patrones macroscópicos, idea central de la [simulación basada en agentes](https://www.netlogo.org/about/).
@@ -53,6 +85,7 @@ Ambas grabaciones usan 200 agentes por especie, rectángulos en Y, semilla 42 y 
 | Ruta | Contenido |
 | --- | --- |
 | `rock-paper-scissors.nlogox`, `rock-paper-scissors.nls` | Modelo NetLogo y reglas de los agentes |
+| `models/` | Motor y reglas compartidos de las variantes de 5 y 15 especies |
 | [analysis/](analysis/README.md) | Código de análisis poblacional |
 | `scripts/` | Lotes de simulaciones y grabación de GIF |
 | `tests/` | Comprobaciones automáticas |
