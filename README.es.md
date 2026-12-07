@@ -4,6 +4,34 @@
 
 Modelo reproducible de poblaciones en 2D para **NetLogo 7.0.4**, con dos distribuciones iniciales y dos reglas de interacción. Inicia con 200 agentes por especie en un universo periódico de 100 × 100 parches. La interfaz y el código están en inglés; Info también contiene instrucciones en español.
 
+**¿Por qué construirlo en NetLogo?**
+
+Este es un modelo didáctico para explorar cómo un juego conocido, con pocas reglas locales, puede producir dinámicas colectivas de población. NetLogo permite seguir agentes individuales, observar sus encuentros y ver las curvas poblacionales dentro del mismo experimento. Así se conectan las reglas microscópicas con los patrones macroscópicos, idea central de la [simulación basada en agentes](https://www.netlogo.org/about/).
+
+La intención es plantear preguntas reproducibles: ¿cómo influye la separación inicial en el comienzo de los encuentros? ¿Qué cambia si el perdedor desaparece o cambia de especie? ¿Cómo varían la coexistencia, las extinciones, los periodos, las amplitudes y los desfases entre semillas, densidades y ventanas de observación? Las trayectorias y configuraciones guardadas permiten estudiarlo.
+
+**Piedra, papel o tijera: las reglas**
+
+En el juego clásico, dos jugadores eligen una opción simultáneamente:
+
+- **Piedra rompe tijera.**
+- **Tijera corta papel.**
+- **Papel cubre piedra.**
+
+Dos opciones iguales empatan. Cada opción vence a una y pierde contra otra, formando un ciclo. Las flechas van **del ganador al perdedor**:
+
+```mermaid
+flowchart LR
+    rock["Piedra"] -->|rompe| scissors["Tijera"]
+    scissors -->|corta| paper["Papel"]
+    paper -->|cubre| rock
+    style rock fill:#fed7aa,stroke:#c2410c,color:#111827,stroke-width:2px
+    style paper fill:#bae6fd,stroke:#0284c7,color:#111827,stroke-width:2px
+    style scissors fill:#fbcfe8,stroke:#be185d,color:#111827,stroke-width:2px
+```
+
+En este modelo, la especie actual del agente representa su opción en cada encuentro por parejas. Las especies iguales conservan su estado. Entre especies distintas, `kill-?` decide si el perdedor muere o adopta la especie del ganador.
+
 Ambas grabaciones usan 200 agentes por especie, rectángulos en Y, semilla 42 y un universo periódico de 100 × 100. Muestran el universo nativo de NetLogo junto con curvas de población de la misma corrida. La reproducción está acelerada.
 
 **Aniquilación — `kill-?` activado**
@@ -44,7 +72,7 @@ Piedra es un **círculo naranja**, papel un **cuadrado azul** y tijera una **X r
 
 En cada paso todos se mueven primero a uno de los ocho vecinos con igual probabilidad. Una diagonal cuenta como un paso. Ambos ejes conectan sus bordes. Solo cuenta como contacto terminar en el mismo parche; cruzarse o intercambiar posiciones no cuenta.
 
-Los agentes de cada parche se mezclan al azar y forman parejas sin reutilizarse. Cada agente participa como máximo una vez por paso; si sobra uno, no combate. Piedra vence a tijera, tijera a papel y papel a piedra. Entre iguales hay empate.
+Los agentes de cada parche se mezclan al azar y forman parejas sin reutilizarse. Cada agente participa como máximo una vez por paso; si sobra uno, no combate. Cada pareja sigue el ciclo de dominancia anterior; entre iguales hay empate.
 
 | `kill-?` al iniciar | Encuentro decisivo | Población total |
 | --- | --- | --- |
@@ -52,6 +80,42 @@ Los agentes de cada parche se mezclan al azar y forman parejas sin reutilizarse.
 | desactivado | El perdedor adopta la especie, color y forma del ganador | Conserva el total inicial: 3n si las tres poblaciones iniciales son iguales |
 
 No hay nacimientos, mutaciones ni muertes espontáneas. La conversión permite fluctuaciones u oscilaciones; que aparezcan depende del experimento. La corrida termina al quedar una especie (**fixation**) o llegar al límite (**step-limit**, resultado **unresolved**). No pueden extinguirse todos. Paso de extinción `-1` significa que todavía no se observó; una especie ausente desde el inicio tiene paso `0`.
+
+**Relación con los modelos presa–depredador de Lotka–Volterra**
+
+Ambos enfoques estudian cómo las interacciones modifican las poblaciones y pueden producir fluctuaciones con desfases. El [modelo clásico de Lotka–Volterra de dos especies](https://cmp.phys.ufl.edu/PHZ4710/files/unit5/Lotka-Volterra.html) conecta el crecimiento y consumo de presas con el crecimiento de los depredadores por alimentación y su mortalidad. Aquí cada una de las tres especies vence a un rival y pierde frente a otro.
+
+| Aspecto | Lotka–Volterra clásico presa–depredador | Esta simulación |
+| --- | --- | --- |
+| Estructura de interacción | Una especie presa y una depredadora | Tres especies con dominancia cíclica |
+| Representación | Ecuaciones continuas y deterministas, con interacciones de mezcla homogénea | Agentes finitos, movimiento aleatorio, parejas locales y pasos discretos |
+| Cambios poblacionales | Reproducción de presas, depredación, reproducción y mortalidad natural de depredadores | Aniquilación o conversión por encuentros; sin nacimientos intrínsecos ni muertes espontáneas |
+| Población total | Generalmente cambia | Disminuye con aniquilación; se conserva con conversión |
+
+La conversión tiene una conexión poblacional más cercana con la **competencia cíclica de Lotka–Volterra entre tres especies**, estudiada, por ejemplo, por [Reichenbach, Mobilia y Frey (2006)](https://arxiv.org/abs/q-bio/0605042). Aquí se mantienen explícitos el espacio y el azar de una población finita. Comparar curvas, diversidad, desfases y tiempos de extinción permite explorar las consecuencias de esos supuestos; ver oscilaciones parecidas no basta para establecer dinámicas equivalentes.
+
+<details>
+<summary>Opcional: conexión mediante una aproximación de campo medio</summary>
+
+Sean $R$, $P$ y $S$ las poblaciones de piedra, papel y tijera. Si hay mezcla homogénea y los pares decisivos comparten una tasa efectiva $k$, las reglas de conversión sugieren:
+
+$$
+\begin{aligned}
+\frac{dR}{dt} &\approx kR(S-P), \\
+\frac{dP}{dt} &\approx kP(R-S), \\
+\frac{dS}{dt} &\approx kS(P-R).
+\end{aligned}
+$$
+
+Las ganancias y pérdidas se cancelan, por lo que $d(R+P+S)/dt=0$. Bajo la aproximación correspondiente de aniquilación, cada encuentro decisivo elimina un agente:
+
+$$
+\frac{d(R+P+S)}{dt} \approx -k(RP+PS+SR).
+$$
+
+Estas aproximaciones conectan las reglas con las ecuaciones poblacionales. La simulación de NetLogo resuelve directamente los encuentros locales y conserva las correlaciones espaciales, las cantidades discretas y las fluctuaciones aleatorias.
+
+</details>
 
 **Controles y reproducibilidad**
 
