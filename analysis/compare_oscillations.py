@@ -6,8 +6,8 @@ import json
 from pathlib import Path
 import numpy as np
 import matplotlib.pyplot as plt
-from analyze_run import load_population
-from analyze_oscillations import spectral_metrics, entropy, serializable, SPECIES, COLORS
+from .analyze_run import load_population
+from .analyze_oscillations import spectral_metrics, entropy, serializable, SPECIES, COLORS
 
 
 def compare(report_paths, output):

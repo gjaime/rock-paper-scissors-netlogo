@@ -16,9 +16,9 @@ import xml.etree.ElementTree as ET
 
 import numpy as np
 from scipy.stats import chisquare
-from analyze_run import plt
-from outcomes import SPECIES, classify_counts
-from summarize_batch import read_final_rows, wilson_interval
+from analysis.analyze_run import plt
+from analysis.outcomes import SPECIES, classify_counts
+from analysis.summarize_batch import read_final_rows, wilson_interval
 
 
 def write_json(path, value):
@@ -27,7 +27,7 @@ def write_json(path, value):
 
 def summarize_batch(rows, folder, manifest):
     if manifest['interaction_mode']=='convert':
-        from analyze_conversion_batch import analyze_batch
+        from analysis.analyze_conversion_batch import analyze_batch
         return analyze_batch(rows, folder, manifest)
     winners=dict.fromkeys(SPECIES,0);losers=dict.fromkeys(SPECIES,0)
     records=[];unknown=0;times=[];survivors=[]
@@ -113,7 +113,7 @@ def summarize_batch(rows, folder, manifest):
 
 
 def run(args):
-    root=Path(__file__).resolve().parent
+    root=Path(__file__).resolve().parents[1]
     now=datetime.now(ZoneInfo('America/Mexico_City'))
     prefix='batch-convert-' if args.mode=='convert' else 'batch-'
     folder=root/'runs'/(prefix+now.strftime('%Y-%m-%d_%H-%M-%S'))

@@ -7,7 +7,7 @@ import json
 import math
 from pathlib import Path
 import statistics
-from outcomes import classify_counts
+from .outcomes import classify_counts
 
 SPECIES = ("rock", "paper", "scissors")
 REQUIRED = {"[run number]", "ticks", "run-status", "winner", "rock-count",

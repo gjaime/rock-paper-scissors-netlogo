@@ -1,0 +1,35 @@
+# Population analysis
+
+This package contains the public analysis code for the academic NetLogo project. Generated datasets, figures and research logs stay in the ignored `runs/` tree; selected research results are **Pending publication**.
+
+Run modules from the repository root after installing `requirements-analysis.txt`:
+
+| Module | Purpose |
+| --- | --- |
+| `analysis.outcomes` | First extinction, observed fixation and rule-inferred winner from a trajectory |
+| `analysis.summarize_batch` | Summaries of NetLogo BehaviorSpace tables |
+| `analysis.analyze_run` | Descriptive exponential, hyperbolic and decreasing logistic fits |
+| `analysis.analyze_oscillations` | Frequency, phase, variability and diversity for one conversion run |
+| `analysis.analyze_conversion_batch` | Validate and analyze fixed-horizon conversion batches |
+| `analysis.compare_oscillations` | Compare conversion runs over a common observation window |
+| `analysis.compare_decay_batches` | Compare elimination plateaus and decline shapes across layouts |
+
+```sh
+.venv/bin/python -m analysis.outcomes runs/RUN-ID-populations.csv
+.venv/bin/python -m analysis.analyze_run runs/RUN-ID-populations.csv --output runs/analysis/curve-analysis
+.venv/bin/python -m analysis.analyze_oscillations runs/RUN-ID-populations.csv
+.venv/bin/python -m analysis.analyze_conversion_batch runs/batch-convert-TIMESTAMP
+```
+
+Simulation orchestration belongs to `scripts/`:
+
+```sh
+.venv/bin/python -m scripts.run_batch --runs 200
+.venv/bin/python -m scripts.run_batch --mode convert --runs 200 --max-steps 30000
+```
+
+Use `--help` with a module to inspect its options. `analysis.outcomes` and `analysis.summarize_batch` use only the Python standard library. Archived analysis-code snapshots preserve the package layout so they can be executed independently.
+
+Only Python source files and this guide are versioned in this directory. Write generated outputs to `runs/analysis/`; other artifacts placed here are ignored.
+
+En español: esta carpeta contiene el código de análisis, no los resultados. Ejecuta los módulos desde la raíz con `python -m analysis.NOMBRE`. Los lotes se ejecutan con `python -m scripts.run_batch`. Los resultados y bitácoras locales siguen excluidos de Git y pendientes de publicar.

@@ -1,7 +1,7 @@
 import unittest
 try:
     import numpy as np
-    from analyze_run import fit_series
+    from analysis.analyze_run import fit_series
 except ModuleNotFoundError:
     np = None
 

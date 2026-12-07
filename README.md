@@ -6,7 +6,7 @@ A reproducible 2D population model for **NetLogo 7.0.4**, with two initial layou
 
 **Why build this in NetLogo?**
 
-This is a teaching model for exploring how a familiar game with a few local rules can produce collective population dynamics. NetLogo lets us follow individual agents, inspect their encounters and see the resulting population curves in the same experiment. This connects the microscopic rules to macroscopic patterns, the central idea of [agent-based modeling](https://www.netlogo.org/about/).
+This is an academic project for exploring how a familiar game with a few local rules can produce collective population dynamics. NetLogo lets us follow individual agents, inspect their encounters and see the resulting population curves in the same experiment. This connects the microscopic rules to macroscopic patterns, the central idea of [agent-based modeling](https://www.netlogo.org/about/).
 
 The aim is to ask reproducible questions: how does initial separation affect the onset of encounters? What changes when a loser disappears or changes species? How do coexistence, extinction, oscillation periods, amplitudes and phase offsets vary across seeds, densities and observation windows? The saved trajectories and initial settings support that analysis.
 
@@ -47,6 +47,19 @@ Both recordings use 200 agents per species, rectangular Y clusters, seed 42 and 
 4,000 simulation steps, sampled every 25 steps. Rival encounters convert the losing agent; species populations fluctuate while the total stays at 600. [Still preview](docs/images/simulation.png).
 
 [Recording details and reproduction](docs/images/README.md)
+
+**Project layout**
+
+| Path | Contents |
+| --- | --- |
+| `rock-paper-scissors.nlogox`, `rock-paper-scissors.nls` | NetLogo model and agent rules |
+| [analysis/](analysis/README.md) | Population analysis code |
+| `scripts/` | Batch simulations and GIF recording |
+| `tests/` | Automated checks |
+| `docs/images/` | Published demonstrations |
+| `runs/` | Local datasets and generated results; excluded from Git |
+
+Run the Python module commands below from the project root. Analysis code is versioned in `analysis/`; generated research outputs remain local under `runs/analysis/` and **Pending publication**.
 
 Create a `runs` folder beside the model if it is missing (`mkdir -p runs`). The whole folder is excluded by `.gitignore`.
 
@@ -155,29 +168,29 @@ The default batch runs **200 elimination trials**, with 200 agents per species, 
 After installing the analysis dependencies listed below, run:
 
 ```sh
-.venv/bin/python run_batch.py --runs 200
+.venv/bin/python -m scripts.run_batch --runs 200
 ```
 
 Each invocation draws a new random master seed and samples distinct 31-bit trial seeds. A timestamped `runs/batch-*` folder contains `seeds.csv`, `manifest.json`, a snapshot of the model, the BehaviorSpace table, every trajectory/configuration/summary CSV, `run-outcomes.csv`, and `batch-results.png`/`.pdf`. The plots show winner and first-loser frequencies with marginal 95% Wilson intervals, first-extinction times and predicted survivor counts. All these generated data stay under the ignored `runs/` folder.
 
-Use `--master-seed INTEGER` to reproduce a seed schedule, `--layout interior-Y` for clusters, or `--runs NUMBER` to change the batch size. To regenerate plots without new simulations, use `.venv/bin/python run_batch.py --analyze-only runs/batch-TIMESTAMP`. Only random layouts with equal initial counts justify the 1/3 symmetry comparison; inferred winners and observed fixation are recorded separately.
+Use `--master-seed INTEGER` to reproduce a seed schedule, `--layout interior-Y` for clusters, or `--runs NUMBER` to change the batch size. To regenerate plots without new simulations, use `.venv/bin/python -m scripts.run_batch --analyze-only runs/batch-TIMESTAMP`. Only random layouts with equal initial counts justify the 1/3 symmetry comparison; inferred winners and observed fixation are recorded separately.
 
 Tools → BehaviorSpace also includes **`200-first-loss-random-kill`**, using NetLogo's `new-seed` before every Setup and the same early stopping rule. Its individual CSV files save automatically into `runs/`; choose a table destination inside `runs/` as well. The Python runner additionally guarantees no repeated seeds within the batch and preserves the exact seed schedule and model snapshot.
 
 For **200 conversion runs of exactly 30,000 steps**, with fresh distinct random seeds:
 
 ```sh
-.venv/bin/python run_batch.py --mode convert --runs 200 --max-steps 30000
+.venv/bin/python -m scripts.run_batch --mode convert --runs 200 --max-steps 30000
 ```
 
 This uses 200 agents per species, random placement and `kill-?` off. Unlike the elimination batch, it continues to the requested horizon even after fixation, preserving every step from zero. Population remains 600. The native BehaviorSpace equivalent is `200-horizon-random-convert`. Its `go-for-horizon` procedure only changes batch stopping; interactive Run still stops at fixation.
 
-Each `runs/batch-convert-*` folder includes all 600 individual CSV files and an automatic analysis: `analysis/run-metrics.csv`, `species-metrics.csv`, `time-block-metrics.csv`, 200 per-run JSON reports, `ensemble-dynamics.csv`, `batch-results.png`/`.pdf`, and frequency/phase diagnostics. Spectra use coexistence windows; post-extinction tails do not enter frequency estimates. Equal-duration blocks show temporal changes. First-extinction times are right-censored at the observation horizon. Spectral peaks and harmonic fits are descriptive, with the number of cycles and fit quality reported. Reanalyze with `run_batch.py --analyze-only FOLDER` or `analyze_conversion_batch.py FOLDER`.
+Each `runs/batch-convert-*` folder includes all 600 individual CSV files and an automatic analysis: `analysis/run-metrics.csv`, `species-metrics.csv`, `time-block-metrics.csv`, 200 per-run JSON reports, `ensemble-dynamics.csv`, `batch-results.png`/`.pdf`, and frequency/phase diagnostics. Spectra use coexistence windows; post-extinction tails do not enter frequency estimates. Equal-duration blocks show temporal changes. First-extinction times are right-censored at the observation horizon. Spectral peaks and harmonic fits are descriptive, with the number of cycles and fit quality reported. Reanalyze with `python -m scripts.run_batch --analyze-only FOLDER` or `python -m analysis.analyze_conversion_batch FOLDER`.
 
 To compare **elimination plateaus and decay shapes**, run another batch with `--layout interior-Y`, then:
 
 ```sh
-.venv/bin/python compare_decay_batches.py runs/RANDOM-BATCH runs/CLUSTER-BATCH \
+.venv/bin/python -m analysis.compare_decay_batches runs/RANDOM-BATCH runs/CLUSTER-BATCH \
   --output runs/analysis/elimination-layout-comparison
 ```
 
@@ -195,7 +208,7 @@ mkdir -p runs
   --model "$PWD/rock-paper-scissors.nlogox" \
   --experiment 100-runs-random-convert --threads 1 \
   --table "$PWD/runs/batch.csv"
-python3 summarize_batch.py runs/batch.csv --json runs/statistics.json
+python3 -m analysis.summarize_batch runs/batch.csv --json runs/statistics.json
 ```
 
 The standard-library summarizer counts each run once, using its last recorded tick, and reports observed outcomes, unresolved and incomplete runs, frequencies with Wilson intervals, and fixation times among resolved runs. Its separate `definitive_outcomes` section also classifies two-species states by the dominance rule. It reports mixed settings rather than treating them as the same experiment. Three-species unresolved runs remain in the denominator. Repeating a seed with identical settings repeats the same realization.
@@ -211,7 +224,7 @@ The optional analysis needs Python 3.12+ and the pinned scientific packages:
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements-analysis.txt
-.venv/bin/python analyze_run.py runs/RUN-ID-populations.csv --output runs/analysis/curve-analysis
+.venv/bin/python -m analysis.analyze_run runs/RUN-ID-populations.csv --output runs/analysis/curve-analysis
 ```
 
 For each declining species curve and the total, it compares bounded, multistart nonlinear least-squares fits:
@@ -224,7 +237,7 @@ Outputs include **`curves-and-fits.png`**, a vector **PDF**, **`fits.csv`**, **`
 
 These fits describe the recorded window. Serially correlated residuals make AICc a descriptive comparison rather than a calibrated likelihood test. A high R² does not establish the mechanism or an eventual winner.
 
-For conversion runs, use `.venv/bin/python analyze_oscillations.py runs/RUN-ID-populations.csv`. It archives the input snapshot and reports dominant periods, phase offsets, amplitude, diversity and conversion rates in `runs/analysis/`. `compare_oscillations.py` compares two saved oscillation reports over the same time window.
+For conversion runs, use `.venv/bin/python -m analysis.analyze_oscillations runs/RUN-ID-populations.csv`. It archives the input snapshot and reports dominant periods, phase offsets, amplitude, diversity and conversion rates in `runs/analysis/`. `analysis/compare_oscillations.py` compares two saved oscillation reports over the same time window.
 
 **Verification**
 

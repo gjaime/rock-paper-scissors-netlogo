@@ -8,15 +8,15 @@ import importlib.metadata
 import json
 from pathlib import Path
 import platform
-import shutil
 import time
 from zoneinfo import ZoneInfo
 
 import numpy as np
-from analyze_run import plt, read_metadata
-from analyze_oscillations import spectral_metrics, entropy, serializable, SPECIES, COLORS
-from outcomes import classify_counts
-from summarize_batch import read_final_rows, wilson_interval
+from .analyze_run import plt, read_metadata
+from .analyze_oscillations import spectral_metrics, entropy, serializable, SPECIES, COLORS
+from .outcomes import classify_counts
+from .summarize_batch import read_final_rows, wilson_interval
+from .provenance import snapshot_analysis_code
 
 HEADER = ('step,rock,paper,scissors,total,living_species,step_deaths,total_deaths,'
           'step_encounters,total_encounters,step_conversions,total_conversions')
@@ -85,13 +85,7 @@ def analyze_batch(rows, folder, manifest):
         raise ValueError('Missing individual exports.')
     output = folder/'analysis'; output.mkdir(exist_ok=True)
     per_run = output/'per-run'; per_run.mkdir(exist_ok=True)
-    code = output/'code'; code.mkdir(exist_ok=True)
-    hashes = {}
-    for name in ['analyze_conversion_batch.py', 'analyze_oscillations.py', 'analyze_run.py',
-                 'outcomes.py', 'summarize_batch.py', 'run_batch.py']:
-        source = Path(__file__).resolve().parent/name
-        shutil.copy2(source, code/name)
-        hashes[name] = hashlib.sha256(source.read_bytes()).hexdigest()
+    hashes = snapshot_analysis_code(output/'code')
     for name, key in [('rock-paper-scissors.nlogox', 'model_sha256'),
                       ('rock-paper-scissors.nls', 'code_sha256')]:
         if hashlib.sha256((folder/'model'/name).read_bytes()).hexdigest() != manifest[key]:

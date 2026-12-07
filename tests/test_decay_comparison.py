@@ -1,7 +1,7 @@
 import unittest
 try:
     import numpy as np
-    from compare_decay_batches import decline_metrics, bootstrap_median_difference
+    from analysis.compare_decay_batches import decline_metrics, bootstrap_median_difference
 except ModuleNotFoundError:
     np = None
 

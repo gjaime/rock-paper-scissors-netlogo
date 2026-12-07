@@ -6,14 +6,14 @@ from datetime import datetime
 import hashlib
 import json
 from pathlib import Path
-import shutil
 from zoneinfo import ZoneInfo
 
 import numpy as np
 from scipy.special import expit
-from analyze_run import plt, fit_series, read_metadata, MODEL_COLORS
-from analyze_conversion_batch import describe, write_json, write_table
-from summarize_batch import read_final_rows
+from .analyze_run import plt, fit_series, read_metadata, MODEL_COLORS
+from .analyze_conversion_batch import describe, write_json, write_table
+from .summarize_batch import read_final_rows
+from .provenance import snapshot_analysis_code
 
 FRACTIONS = {'t99': .99, 't90': .90, 't75': .75, 't50': .50, 't25': .25, 't10': .10}
 SERIES = ('rock', 'paper', 'scissors', 'total')
@@ -61,10 +61,7 @@ def bootstrap_median_difference(left, right, rng, repetitions=2000):
 
 def compare(folders, output):
     output = Path(output); output.mkdir(parents=True, exist_ok=True)
-    code = output/'code'; code.mkdir(exist_ok=True)
-    for name in ['compare_decay_batches.py', 'analyze_run.py', 'analyze_conversion_batch.py',
-                 'analyze_oscillations.py', 'outcomes.py', 'summarize_batch.py']:
-        shutil.copy2(Path(__file__).resolve().parent/name, code/name)
+    snapshot_analysis_code(output/'code')
     cohorts = {}; thresholds = []; species_thresholds = []; validated_rows = 0
     for folder in folders:
         folder = Path(folder).resolve(); manifest = json.loads((folder/'manifest.json').read_text())

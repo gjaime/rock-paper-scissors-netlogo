@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from summarize_batch import read_final_rows, summarize, wilson_interval
+from analysis.summarize_batch import read_final_rows, summarize, wilson_interval
 
 
 class BatchSummaryTests(unittest.TestCase):

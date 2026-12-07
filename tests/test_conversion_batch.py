@@ -1,7 +1,7 @@
 import unittest
 try:
     import numpy as np
-    from analyze_conversion_batch import validate_trajectory
+    from analysis.analyze_conversion_batch import validate_trajectory
 except ModuleNotFoundError:
     np = None
 
