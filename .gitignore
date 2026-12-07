@@ -1,0 +1,20 @@
+# Generated runs and unpublished research outputs
+/runs/
+/results/
+/analysis/
+/analyses/
+/analisis/
+/ANALYSIS_LOG*.md
+
+# Local Python environment and caches
+.venv/
+__pycache__/
+*.py[cod]
+.mplconfig/
+
+# Local environment and editor settings
+.env
+.env.*
+!.env.example
+.vscode/
+.idea/
