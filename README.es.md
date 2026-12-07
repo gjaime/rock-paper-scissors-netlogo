@@ -4,6 +4,12 @@
 
 Modelo reproducible de poblaciones en 2D para **NetLogo 7.0.4**, con dos distribuciones iniciales y dos reglas de interacción. Inicia con 200 agentes por especie en un universo periódico de 100 × 100 parches. La interfaz y el código están en inglés; Info también contiene instrucciones en español.
 
+![Corrida real de conversión en NetLogo con curvas de población sincronizadas](docs/images/simulation.gif)
+
+Demostración: 200 agentes por especie, rectángulos en Y, `kill-?` apagado y semilla 42. La grabación de 4,000 pasos muestra el universo nativo de NetLogo y las curvas de población sincronizadas; el total se conserva en 600. La reproducción está acelerada y toma un fotograma cada 25 pasos.
+
+[Captura estática](docs/images/simulation.png) · [Detalles y reproducción de la grabación](docs/images/README.md)
+
 Crea la carpeta `runs` junto al modelo si falta (`mkdir -p runs`). Toda la carpeta queda excluida por `.gitignore`.
 
 Abre **`rock-paper-scissors.nlogox`**, conservando `rock-paper-scissors.nls` al lado. Solo necesita la extensión CSV incluida en NetLogo. Python es opcional, para el análisis externo.
