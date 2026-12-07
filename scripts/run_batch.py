@@ -18,6 +18,7 @@ import numpy as np
 from scipy.stats import chisquare
 from analysis.analyze_run import plt
 from analysis.outcomes import SPECIES, classify_counts
+from analysis.movement import movement_from_args, add_movement_arguments
 from analysis.summarize_batch import read_final_rows, wilson_interval
 
 
@@ -113,6 +114,7 @@ def summarize_batch(rows, folder, manifest):
 
 
 def run(args):
+    movement=movement_from_args(args)
     root=Path(__file__).resolve().parents[1]
     now=datetime.now(ZoneInfo('America/Mexico_City'))
     prefix='batch-convert-' if args.mode=='convert' else 'batch-'
@@ -135,6 +137,9 @@ def run(args):
     for name in ['initial-rocks','initial-papers','initial-scissors']:parameter(name,args.population)
     parameter('initial-layout',json.dumps(args.layout));parameter('kill-?',str(args.mode=='kill').lower())
     parameter('max-steps',args.max_steps);parameter('save-history?','true')
+    parameter('movement-mode',json.dumps(movement['movement_mode']))
+    parameter('vision-radius',movement['vision_radius_patches'])
+    parameter('attraction-strength',movement['attraction_strength'])
     values=experiment.find('subExperiments/subExperiment/enumeratedValueSet')
     for item in list(values):values.remove(item)
     for seed in seeds:ET.SubElement(values,'value',value=str(seed))
@@ -146,14 +151,17 @@ def run(args):
     model_path=folder/'model'/'rock-paper-scissors.nlogox'
     ET.ElementTree(model).write(model_path,encoding='utf-8',xml_declaration=True)
     shutil.copy2(root/'rock-paper-scissors.nls',folder/'model'/'rock-paper-scissors.nls')
-    manifest={'started_at':now.isoformat(timespec='seconds'),'requested_runs':args.runs,
+    (folder/'model/models').mkdir()
+    shutil.copy2(root/'models/movement.nls',folder/'model/models/movement.nls')
+    manifest={**movement,'started_at':now.isoformat(timespec='seconds'),'requested_runs':args.runs,
               'master_seed':master,'seeds':seeds,'seed_method':'Unique random 31-bit seeds sampled using the saved random master seed',
               'initial_layout':args.layout,'interaction_mode':args.mode,'initial_per_species':args.population,
               'automatic_world_size':True,'initial_target_density':.06,'step_limit':args.max_steps,
               'stop_rule':('Fixed horizon, including any post-fixation tail' if args.mode=='convert' else 'First species extinction, or safety step limit'),
               'netlogo_version':model.get('version'),'threads':args.threads,
               'model_sha256':hashlib.sha256(model_path.read_bytes()).hexdigest(),
-              'code_sha256':hashlib.sha256((folder/'model'/'rock-paper-scissors.nls').read_bytes()).hexdigest()}
+              'code_sha256':hashlib.sha256((folder/'model'/'rock-paper-scissors.nls').read_bytes()).hexdigest(),
+              'included_source_sha256':{'models/movement.nls':hashlib.sha256((folder/'model/models/movement.nls').read_bytes()).hexdigest()}}
     write_json(folder/'manifest.json',manifest)
     with (folder/'seeds.csv').open('w',newline='') as stream:
         writer=csv.writer(stream);writer.writerow(['run','seed']);writer.writerows(enumerate(seeds,1))
@@ -184,6 +192,7 @@ def run(args):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
+    add_movement_arguments(parser)
     parser.add_argument('--runs',type=int,default=200)
     parser.add_argument('--mode',choices=['kill','convert'],default='kill')
     parser.add_argument('--population',type=int,default=200)
@@ -194,6 +203,10 @@ def main():
     parser.add_argument('--netlogo',type=Path,default=Path('/opt/netlogo'))
     parser.add_argument('--analyze-only',type=Path,help='Regenerate figures and summaries for a saved batch without rerunning trials')
     args=parser.parse_args()
+    try:
+        movement_from_args(args)
+    except ValueError as error:
+        parser.error(str(error))
     if args.max_steps is None:args.max_steps=30000 if args.mode=='convert' else 100000
     if min(args.runs,args.population,args.max_steps,args.threads)<1:parser.error('Counts, steps and threads must be positive.')
     if args.analyze_only:

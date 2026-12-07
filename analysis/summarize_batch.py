@@ -104,7 +104,8 @@ def summarize(rows):
         survivor_counts.append(total)
         seeds.add(integer(row, "seed"))
         settings.add(tuple(row.get(key, "") for key in
-                           ("initial-rocks", "initial-papers", "initial-scissors", "world-side", "max-steps", "initial-layout", "kill-?")))
+                           ("initial-rocks", "initial-papers", "initial-scissors", "world-side", "max-steps", "initial-layout", "kill-?",
+                            "movement-mode", "vision-radius", "attraction-strength")))
     frequencies = {
         outcome: {"count": count, "frequency": count / n,
                   "wilson_95": wilson_interval(count, n)}

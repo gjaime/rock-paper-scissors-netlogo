@@ -14,6 +14,7 @@ from .analyze_run import plt, fit_series, read_metadata, MODEL_COLORS
 from .analyze_conversion_batch import describe, write_json, write_table
 from .summarize_batch import read_final_rows
 from .provenance import snapshot_analysis_code
+from .movement import movement_signature
 
 FRACTIONS = {'t99': .99, 't90': .90, 't75': .75, 't50': .50, 't25': .25, 't10': .10}
 SERIES = ('rock', 'paper', 'scissors', 'total')
@@ -65,6 +66,8 @@ def compare(folders, output):
     cohorts = {}; thresholds = []; species_thresholds = []; validated_rows = 0
     for folder in folders:
         folder = Path(folder).resolve(); manifest = json.loads((folder/'manifest.json').read_text())
+        if cohorts and movement_signature(manifest) != movement_signature(next(iter(cohorts.values()))['manifest']):
+            raise ValueError('Movement settings are confounded with layout.')
         layout = manifest['initial_layout']
         if manifest['interaction_mode'] != 'kill' or layout in cohorts:
             raise ValueError('Supply one elimination batch per layout.')
@@ -95,6 +98,8 @@ def compare(folders, output):
             if int(t[-1]) != int(float(raw['ticks'])):
                 raise ValueError('Terminal tick differs from BehaviorSpace.')
             metadata = read_metadata(path); config = metadata['configuration']
+            if movement_signature(config) != movement_signature(manifest):
+                raise ValueError('Run movement differs from its batch manifest.')
             expected = {'layout': layout, 'interaction_mode': 'kill', 'kill_mode': 'true',
                         'seed': str(seed), 'initial_total_agents': str(initial),
                         'world_width': '100', 'world_height': '100', 'world_patch_count': '10000',

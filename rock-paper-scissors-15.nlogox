@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <model version="NetLogo 7.0.4" snapToGrid="true">
   <code>extensions [csv]
-__includes ["models/rulesets.nls" "models/cyclic-competition.nls"]
+__includes ["models/rulesets.nls" "models/cyclic-competition.nls" "models/movement.nls"]
 
 to-report variant-id
   report "rps15"
@@ -51,6 +51,12 @@ setup</button>
     <slider x="10" y="115" width="250" height="50" display="min-cluster-gap" variable="min-cluster-gap" min="1" max="100" step="1" direction="Horizontal" default="30.0" />
     <monitor x="455" y="790" width="180" height="70" precision="0" fontSize="11" display="Living species">living-species</monitor>
     <monitor x="640" y="790" width="365" height="70" precision="0" fontSize="11" display="World side / minimum cluster gap">(word world-width " / " ifelse-value (actual-layout = "random") ["n/a"] [precision actual-cluster-gap 2])</monitor>
+    <chooser x="10" y="990" width="250" height="60" display="movement-mode" variable="movement-mode" current="0">
+      <choice type="string" value="random" />
+      <choice type="string" value="hunt-prey" />
+    </chooser>
+    <input x="10" y="1055" width="250" height="60" variable="vision-radius" type="number" multiline="false">20.0</input>
+    <slider x="10" y="1120" width="250" height="50" variable="attraction-strength" display="attraction-strength" min="0" max="5" step="0.1" default="2.0" direction="Horizontal" />
   </widgets>
   <info>## Rock, Paper, Scissors — 15 species
 
@@ -64,7 +70,7 @@ between every pair of rectangles, measured through periodic seams too.
 
 kill-? on: eliminate the loser. Off: convert it, conserving the initial total.
 The population plot legend identifies the species. Every agent moves to one
-of eight neighboring patches uniformly before disjoint encounters are paired.
+of eight neighboring patches using movement-mode before disjoint encounters are paired.
 
 The default step limit is 60,000.
 
@@ -84,6 +90,23 @@ Elige clusters rectangulares o distribución aleatoria, pulsa Setup y Run / paus
 kill-? encendido aniquila; apagado convierte y conserva la población total.
 Save run CSV guarda los tres archivos con timestamp en runs/.
 La primera extinción no determina por sí sola al ganador en estas variantes.
+
+
+## Movement
+
+movement-mode: random or hunt-prey. Vision radius 0 means global vision;
+positive values limit prey search to that many patches (default 20).
+Attraction strength 0 reproduces random movement; higher values favor
+neighboring cells closer to the nearest species this agent can defeat.
+All decisions precede movement; distances wrap at both boundaries.
+Setup freezes movement controls. No visible prey gives a uniform step.
+
+## Movimiento
+
+Elige random o hunt-prey. Radio 0: visión global; radio positivo: visión
+local (20 por defecto). La fuerza 0 reproduce el movimiento aleatorio;
+valores mayores favorecen acercarse a la presa más cercana.
+Setup aplica y congela estos controles para la corrida.
 </info>
   <turtleShapes>
     <shape name="default" rotatable="true" editableColorIndex="0">

@@ -7,6 +7,8 @@ import os
 import tempfile
 from pathlib import Path
 
+from .movement import movement_settings
+
 
 def csv_values(value):
     return next(csv.reader([value]))
@@ -28,6 +30,7 @@ def load_run(path):
         config = {row['parameter']: row['value'] for row in csv.DictReader(stream)}
     if config.get('schema_version') != 'cyclic-1':
         raise ValueError('This analyzer expects an extended-model cyclic-1 export.')
+    movement_settings(config)
     names = csv_values(config['species_order_csv'])
     n = len(names)
     if n not in (5, 15) or len(set(names)) != n:
@@ -96,6 +99,7 @@ def describe(config, names, beats, rows):
     proportions = [value / last['total'] for value in counts if value > 0]
     winner = dominant_survivor(names, counts, beats)
     return {
+        **movement_settings(config),
         'ruleset': config['ruleset'], 'seed': int(config['seed']),
         'steps': last['step'], 'interaction_mode': config['interaction_mode'], 'layout': config['layout'],
         'world_width': int(config['world_width']), 'world_height': int(config['world_height']),

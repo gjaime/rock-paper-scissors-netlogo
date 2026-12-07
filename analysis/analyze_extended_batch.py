@@ -9,6 +9,7 @@ import numpy as np
 from scipy.signal import periodogram
 from .analyze_run import plt
 from .analyze_cyclic_run import load_run, describe
+from .movement import movement_settings, movement_signature
 from .summarize_batch import wilson_interval
 from .extinction_order import extinction_events, summarize_ranks, holm_adjust
 
@@ -47,6 +48,8 @@ def stable_tail_spectrum(populations, last_extinction, mode):
 
 
 def validate_cell_run(config, rows, summary, manifest):
+    if movement_signature(config) != movement_signature(manifest):
+        raise ValueError("Run movement differs from the manifest.")
     if config['ruleset'] != manifest['ruleset'] or config['interaction_mode'] != manifest['interaction_mode']:
         raise ValueError('Run has the wrong ruleset or mode.')
     if config['layout'] != manifest['initial_layout'] or int(config['step_limit']) != manifest['step_limit']:
@@ -128,7 +131,7 @@ def analyze_cell(folder):
     unresolved = sum(r['definitive_winner'] == 'unresolved' for r in records)
     fixations = sum(observed.values())
     first_losses = {name: sum(name in r['first_losers'] for r in records) for name in species_names}
-    summary = {'ruleset': manifest['ruleset'], 'mode': manifest['interaction_mode'], 'runs': count,
+    summary = {**movement_settings(manifest), 'ruleset': manifest['ruleset'], 'mode': manifest['interaction_mode'], 'runs': count,
                'step_limit': manifest['step_limit'], 'observed_fixations': fixations,
                'fixation_fraction': fixations / count, 'fixation_wilson_95': wilson_interval(fixations, count),
                'inferred_winners_at_limit': sum(inferred.values()), 'unresolved': unresolved,

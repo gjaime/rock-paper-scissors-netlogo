@@ -2,7 +2,7 @@
 
 [English — versión principal](README.md)
 
-Modelo reproducible de poblaciones en 2D para **NetLogo 7.0.4**, con dos distribuciones iniciales y dos reglas de interacción. Inicia con 200 agentes por especie en un universo periódico de 100 × 100 parches. La interfaz y el código están en inglés; Info también contiene instrucciones en español.
+Modelo reproducible de poblaciones en 2D para **NetLogo 7.0.4**, con dos distribuciones iniciales, dos modos de movimiento y dos reglas de interacción. Inicia con 200 agentes por especie en un universo periódico de 100 × 100 parches. La interfaz y el código están en inglés; Info también contiene instrucciones en español.
 
 **Modelos extendidos: 5 y 15 especies**
 
@@ -23,7 +23,7 @@ Ambas reglas se representan mediante una secuencia circular: cada especie vence 
 
 En las variantes extendidas, `agents-per-species` controla la población inicial de cada especie. `initial-layout` selecciona `rectangular-clusters` o `random`; `kill-?` selecciona aniquilación o conversión. Los centros quedan a intervalos angulares iguales sobre un círculo de radio 35% del lado del mundo. El tamaño automático busca una ocupación global máxima de 3% y después aumenta hasta que **cada par de rectángulos esté separado al menos `min-cluster-gap` (30 por defecto), incluyendo las fronteras periódicas**. Las distancias mínimas entre centros de parches ocupados son 45 y aproximadamente 30.48. La distribución aleatoria utiliza parches iniciales distintos en todo el universo; los tamaños automáticos respectivos son 159 × 159 y 224 × 224. La ventana de observación conserva 750 × 750 píxeles.
 
-Setup congela la semilla, poblaciones, reglas y distribución. **New seed and setup** utiliza una nueva semilla; **Save run CSV** guarda todas las poblaciones, contadores y configuración inicial en `runs/`, con timestamp y sufijo `rpsls` o `rps15`. La configuración incluye las reglas de dominancia, colores, figuras, límites de los clusters, densidad y separación mínima medida. Conserva `models/` junto a los archivos del modelo.
+Setup congela la semilla, poblaciones, reglas, distribución y controles de movimiento. **New seed and setup** utiliza una nueva semilla; **Save run CSV** guarda todas las poblaciones, contadores y configuración inicial en `runs/`, con timestamp y sufijo `rpsls` o `rps15`. La configuración incluye las reglas de dominancia, colores, figuras, límites de los clusters, densidad y separación mínima medida. Conserva `models/` junto a los archivos del modelo.
 
 Con más de tres especies, **la primera extinción no determina en general al ganador final**. Solo se infiere un ganador definitivo cuando una especie superviviente vence a todas las demás; en otro caso el resultado sigue sin resolver. Se registran todas las primeras extinciones si coinciden en el mismo paso. La corrida interactiva termina al quedar una especie o alcanzar `max-steps` (60,000 por defecto); `go-for-horizon` continúa hasta el límite exacto y `go-for-outcome` permite detenerse cuando el ganador ya se puede deducir.
 
@@ -300,9 +300,9 @@ Ejecuta los comandos de módulos Python desde la raíz del proyecto. El código 
 
 Crea la carpeta `runs` junto al modelo si falta (`mkdir -p runs`). Toda la carpeta queda excluida por `.gitignore`.
 
-Abre **`rock-paper-scissors.nlogox`**, conservando `rock-paper-scissors.nls` al lado. Solo necesita la extensión CSV incluida en NetLogo. Python es opcional, para el análisis externo.
+Abre **`rock-paper-scissors.nlogox`**, conservando `rock-paper-scissors.nls` y la carpeta `models/` al lado. Solo necesita la extensión CSV incluida en NetLogo. Python es opcional, para el análisis externo.
 
-1. Elige **`initial-layout`** y **`kill-?`**.
+1. Elige **`initial-layout`**, **`movement-mode`** y **`kill-?`**.
 2. Pulsa **Setup**, después **Run / pause**. **Step** avanza un paso.
 3. Revisa las gráficas, contadores y registro.
 4. Pulsa **Save run CSV** para guardar trayectoria, resumen y configuración en `runs/`, con el timestamp de inicio. No pide nombre ni carpeta.
@@ -318,9 +318,29 @@ La Y inicial usa rectángulos de 10 columnas × 20 filas. En el universo de 100 
 
 Piedra es un **círculo naranja**, papel un **cuadrado azul** y tijera una **X rosa**. El tamaño dibujado no cambia los encuentros. Los agentes son turtles; los parches son celdas espaciales. Inicialmente, 200 agentes por especie ocupan 200 parches distintos por especie dentro de un universo de 10,000 parches.
 
+**Movimiento: paseo aleatorio o búsqueda de presas**
+
+Las tres variantes comparten los controles implementados en `models/movement.nls`:
+
+| Control | Valor inicial | Significado |
+| --- | --- | --- |
+| `movement-mode` | `random` | Paseo uniforme al azar o `hunt-prey` para favorecer acercarse a presas |
+| `vision-radius` | 20 | Distancia de detección en parches; **0 busca en todo el universo** |
+| `attraction-strength` | 2 | Sesgo por distancia entre 0 y 5; **0 reproduce exactamente el paseo aleatorio original** |
+
+En `hunt-prey`, cada agente busca al individuo más cercano de una especie a la que puede vencer, dentro del radio de detección. Los empates en distancia se resuelven al azar. Si no hay presas visibles, da un paso aleatorio uniforme. Cada especie puede perseguir a sus presas y ser perseguida por sus depredadores; no se añade una regla de huida.
+
+La atracción es probabilística. Para cada una de las ocho celdas vecinas $c$, la probabilidad de elegirla es proporcional a $e^{-a d(c,p)}$, donde $a$ es `attraction-strength` y $p$ es la posición de la presa al inicio del paso. Una fuerza mayor favorece las celdas más cercanas al objetivo; todas las direcciones conservan probabilidad positiva. Se mantiene la velocidad de un vecino por paso y todos deciden antes de que alguien se mueva. El azar residual permite encuentros sin obligar a agentes de igual velocidad a una persecución determinista. No se modela una fuerza gravitacional física.
+
+La selección del objetivo y las probabilidades usan la distancia euclidiana periódica más corta, incluso atravesando las fronteras, mediante [distance](https://docs.netlogo.org/dict/distance.html) e [in-radius](https://docs.netlogo.org/dict/in-radius.html) de NetLogo. Setup congela estos controles. El CSV de configuración guarda `movement_mode`, `vision_radius_patches`, `vision_scope`, `attraction_strength` y la regla de movimiento.
+
+Para probarlo, elige `hunt-prey`, deja radio 20 y fuerza 2, y pulsa **Setup** y **Run / pause**. Funciona con ambas distribuciones y con aniquilación o conversión. Los GIF publicados y los estudios existentes utilizan movimiento `random`.
+
+Los dos programas de lotes aceptan `--movement-mode hunt-prey --vision-radius 20 --attraction-strength 2`. Conservan `random` por defecto; los protocolos existentes de BehaviorSpace lo seleccionan explícitamente. Las copias del modelo incluyen el código de movimiento y la reanudación respeta la configuración original. Las comparaciones entre distribuciones rechazan mezclas de dinámicas; los archivos antiguos sin estos campos se interpretan como paseo aleatorio. Para estudiar el efecto del movimiento, mantén iguales población, universo, distribución y regla de interacción, cambiando el movimiento como factor experimental.
+
 **Interacciones y tiempo**
 
-En cada paso todos se mueven primero a uno de los ocho vecinos con igual probabilidad. Una diagonal cuenta como un paso. Ambos ejes conectan sus bordes. Solo cuenta como contacto terminar en el mismo parche; cruzarse o intercambiar posiciones no cuenta.
+En cada paso todos se mueven primero a uno de los ocho vecinos según la regla de movimiento elegida. Una diagonal cuenta como un paso. Ambos ejes conectan sus bordes. Solo cuenta como contacto terminar en el mismo parche; cruzarse o intercambiar posiciones no cuenta.
 
 Los agentes de cada parche se mezclan al azar y forman parejas sin reutilizarse. Cada agente participa como máximo una vez por paso; si sobra uno, no combate. Cada pareja sigue el ciclo de dominancia anterior; entre iguales hay empate.
 
@@ -338,7 +358,7 @@ Ambos enfoques estudian cómo las interacciones modifican las poblaciones y pued
 | Aspecto | Lotka–Volterra clásico presa–depredador | Esta simulación |
 | --- | --- | --- |
 | Estructura de interacción | Una especie presa y una depredadora | Tres especies con dominancia cíclica |
-| Representación | Ecuaciones continuas y deterministas, con interacciones de mezcla homogénea | Agentes finitos, movimiento aleatorio, parejas locales y pasos discretos |
+| Representación | Ecuaciones continuas y deterministas, con interacciones de mezcla homogénea | Agentes finitos, movimiento aleatorio o hacia presas, parejas locales y pasos discretos |
 | Cambios poblacionales | Reproducción de presas, depredación, reproducción y mortalidad natural de depredadores | Aniquilación o conversión por encuentros; sin nacimientos intrínsecos ni muertes espontáneas |
 | Población total | Generalmente cambia | Disminuye con aniquilación; se conserva con conversión |
 
@@ -373,6 +393,9 @@ Estas aproximaciones conectan las reglas con las ecuaciones poblacionales. La si
 | --- | ---: | --- |
 | `initial-rocks`, `initial-papers`, `initial-scissors` | 200 cada uno | Enteros no negativos; al menos un agente en total |
 | `initial-layout` | `interior-Y` | Rectángulos o distribución aleatoria |
+| `movement-mode` | `random` | Paseo aleatorio o `hunt-prey` |
+| `vision-radius` | 20 | Radio de detección de presas; 0 significa global |
+| `attraction-strength` | 2 | Sesgo por distancia; 0 reproduce exactamente el movimiento aleatorio |
 | `kill-?` | activado | Muerte al activar; conversión al desactivar |
 | `auto-world-size?` | activado | Ocupación global inicial cercana al 6 %, con espacio para la Y |
 | `world-side` | 100 | Parches por lado; manual si desactivas el ajuste automático |
@@ -382,7 +405,7 @@ Estas aproximaciones conectan las reglas con las ecuaciones poblacionales. La si
 | `show-log?` | activado | Registro visible y resumen final |
 | `save-history?` | activado | Historial de todos los pasos, incluido cero, para exportar |
 
-**Setup fija la distribución, la regla, las cantidades iniciales, la semilla, el límite y la opción de historial de esa corrida.** Después de cambiar `kill-?` o `initial-layout`, pulsa Setup. Puedes modificar el registro visible durante una pausa. La misma semilla y parámetros reproducen la trayectoria en la versión probada. Las posiciones de la Y son fijas; las posiciones aleatorias dependen de la semilla.
+**Setup fija la distribución, los controles de movimiento, la regla, las cantidades iniciales, la semilla, el límite y la opción de historial de esa corrida.** Después de cambiar `kill-?`, `initial-layout` o cualquier control de movimiento, pulsa Setup. Puedes modificar el registro visible durante una pausa. La misma semilla y parámetros reproducen la trayectoria en la versión probada. Las posiciones de la Y son fijas; las posiciones aleatorias dependen de la semilla.
 
 El tamaño automático parte de `techo(raíz(total inicial / 0.06))`, con mínimo de 30, y aumenta hasta que la distribución elegida quepa. Con 600 agentes hay 100 × 100 parches. Con 3,000 hay 230 × 230 para la Y y 224 × 224 para la distribución aleatoria. La vista mantiene 750 × 750 píxeles y cada gráfica 850 × 350.
 
@@ -394,7 +417,7 @@ El tamaño automático parte de `techo(raíz(total inicial / 0.06))`, con mínim
 | --- | --- |
 | `-populations.csv` | Cada paso desde cero: poblaciones, total, muertes, encuentros y conversiones, por paso y acumulados |
 | `-summary.csv` | Último estado observado, extinciones, timestamp, cantidades iniciales, semilla, distribución y regla |
-| `-config.csv` | Configuración inicial congelada: universo y parches, ocupación por especie, densidad, semilla, versión, fronteras, distribución, reglas y formas |
+| `-config.csv` | Configuración inicial congelada: universo y parches, ocupación por especie, densidad, semilla, versión, fronteras, distribución, controles de movimiento, reglas y formas |
 
 Exporta antes de reiniciar o cerrar: **guardar en disco todavía requiere pulsar Save run CSV**. Si organizas corridas en una carpeta, mueve juntos los tres archivos. Los CSV antiguos siguen siendo legibles. El analizador busca configuración y resumen junto al CSV de poblaciones.
 
@@ -488,6 +511,8 @@ Las pruebas utilizan el motor y el Java incluidos en NetLogo:
 ```
 
 Repite el comando con `tests/VerifyVariants.java` y `tests/VerifyExports.java` para las variantes y las exportaciones. Ejecuta `.venv/bin/python -m unittest discover -s tests -p 'test_*.py'` para tablas, interfaz y ajustes sintéticos. Se comprueban reglas, conservación del total con conversión, distribuciones, reproducibilidad, separación periódica, formas tras conversión, configuración congelada, historial, timestamps, CSV, detención y recuperación de una curva logística conocida.
+
+`tests/VerifyMovement.java` recibe la ruta de cualquiera de los tres modelos con el mismo comando Java. Comprueba presas locales/globales, distancias periódicas, pasos ponderados, decisiones simultáneas, encuentros, conservación, configuración congelada y reproducción por semilla. Doce hashes anteriores al cambio verifican historiales, estados de los agentes y continuación del generador aleatorio para ambas distribuciones y reglas. La fuerza cero también debe reproducir exactamente el paseo aleatorio.
 
 `tests/VerifyHorizon.java` comprueba que el horizonte fijo reproduce la dinámica ordinaria antes de la fijación, conserva la cola absorbente y los tiempos de extinción, y termina en el paso solicitado. Las pruebas del análisis por lotes rechazan historiales incompletos, pérdida poblacional, contadores inconsistentes y reapariciones espontáneas; también comprueban umbrales de la meseta y la comparación bootstrap.
 

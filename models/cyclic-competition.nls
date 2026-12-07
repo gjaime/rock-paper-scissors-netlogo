@@ -1,8 +1,9 @@
 ; Shared engine for the five- and fifteen-species models.
 ; Agents are turtles; patches are spatial cells. Both world axes wrap.
 
-turtles-own [species-id]
+turtles-own [species-id planned-site]
 globals [
+  actual-movement-mode vision-radius-used attraction-used
   species-names species-colors species-shapes species-counts extinction-steps
   dominance-matrix cluster-boxes actual-cluster-gap total-population living-species
   actual-seed initial-counts actual-layout kill-used? step-limit record-history?
@@ -27,6 +28,7 @@ to setup
   set actual-seed seed
   set actual-layout initial-layout
   set kill-used? kill-?
+  initialize-movement
   set step-limit max-steps
   set record-history? save-history?
   set initial-counts n-values n [agents-per-species]
@@ -88,12 +90,16 @@ to-report species-beats? [a b]
   report item b (item a dominance-matrix) = 1
 end
 
+to-report can-hunt? [hunter prey-agent]
+  report species-beats? ([species-id] of hunter) ([species-id] of prey-agent)
+end
+
 to go
   if finished? [stop]
   set step-deaths 0
   set step-conversions 0
   set step-encounters 0
-  ask turtles [move-to one-of neighbors]
+  move-agents
   resolve-encounters
   set total-deaths total-deaths + step-deaths
   set total-conversions total-conversions + step-conversions
@@ -235,6 +241,7 @@ to-report outcome-basis
 end
 
 to print-summary
+  output-print (word "Movement: " actual-movement-mode " | Vision radius: " vision-radius-used " | Attraction: " attraction-used)
   output-print (word "Status: " run-status " | Steps: " ticks " | Species: " living-species
     " | Total: " total-population)
   output-print (word "Counts (" csv:to-row species-names "): " csv:to-row species-counts)
@@ -285,6 +292,7 @@ to-report layout-fits? [side]
 end
 
 to validate-parameters
+  validate-movement
   foreach (list agents-per-species world-side max-steps log-every seed min-cluster-gap) [n ->
     if n != floor n [error "Population, world side, steps, interval, seed and gap must be integers."]
   ]
@@ -323,10 +331,11 @@ to capture-initial-config
       (list "actual_min_cluster_gap" (ifelse-value (actual-layout = "rectangular-clusters") [actual-cluster-gap] ["not-applicable"]))
       (list "step_limit" step-limit) (list "save_history" record-history?)
       (list "interaction_mode" ifelse-value kill-used? ["kill"] ["convert"])
-      (list "movement" "uniform 8-neighbor choice; all move before encounters")
+      (list "movement" movement-description)
       (list "encounters" "random disjoint pairs per occupied patch; ties unchanged")
       (list "dominance" "each species beats next (n-1)/2 in species_order_csv")
       (list "view_side_pixels" 750))
+    set initial-config sentence initial-config movement-configuration
     foreach range length species-names [i ->
       let label-name item i species-names
       set initial-config sentence initial-config (list
