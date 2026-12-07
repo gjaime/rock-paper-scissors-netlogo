@@ -5,7 +5,10 @@ breed [rocks rock]
 breed [papers paper]
 breed [scissors a-scissors]
 
+turtles-own [planned-site]
+
 globals [
+  actual-movement-mode vision-radius-used attraction-used
   rock-count paper-count scissors-count total-population living-species
   step-deaths total-deaths step-encounters total-encounters
   rock-extinction-step paper-extinction-step scissors-extinction-step
@@ -32,6 +35,7 @@ to setup
   set record-history? save-history?
   set actual-layout initial-layout
   set kill-used? kill-?
+  initialize-movement
   random-seed actual-seed
   resize-world 0 (world-side - 1) 0 (world-side - 1)
   set-patch-size (750 / world-side)
@@ -82,9 +86,8 @@ to go
   set step-encounters 0
   set step-conversions 0
 
-  ; ALL agents move before any encounters are resolved.
-  ; Each chooses one of its eight neighboring patches uniformly.
-  ask turtles [move-to one-of neighbors]
+  ; All agents move before any encounters are resolved.
+  move-agents
   resolve-encounters
 
   set total-deaths total-deaths + step-deaths
@@ -133,6 +136,10 @@ to-report beats? [a b]
   report (([breed] of a = rocks and [breed] of b = scissors) or
           ([breed] of a = scissors and [breed] of b = papers) or
           ([breed] of a = papers and [breed] of b = rocks))
+end
+
+to-report can-hunt? [hunter prey-agent]
+  report beats? hunter prey-agent
 end
 
 to update-counts
@@ -246,6 +253,7 @@ to go-for-horizon
 end
 
 to print-summary
+  output-print (word "Movement: " actual-movement-mode " | Vision radius: " vision-radius-used " | Attraction: " attraction-used)
   output-print "--- SUMMARY ---"
   output-print (word "Run: " run-id)
   output-print (word "First loser: " first-loser " | Definitive winner: " definitive-winner " | Basis: " outcome-basis)
@@ -377,7 +385,7 @@ to capture-initial-config
       (list "rock_formation_x_y_width_height" (ifelse-value (actual-layout = "interior-Y") [(word "" (formation-bounds (item 0 initial-counts) "upper-left"))] ["not-applicable"]))
       (list "scissors_formation_x_y_width_height" (ifelse-value (actual-layout = "interior-Y") [(word "" (formation-bounds (item 2 initial-counts) "upper-right"))] ["not-applicable"]))
       (list "paper_formation_x_y_width_height" (ifelse-value (actual-layout = "interior-Y") [(word "" (formation-bounds (item 1 initial-counts) "lower-center"))] ["not-applicable"]))
-      (list "movement" "uniform choice among 8 neighboring patches; all move before encounters")
+      (list "movement" movement-description)
       (list "encounters" "random disjoint pairs per destination patch; at most one per agent per step")
       (list "interaction_rule" (ifelse-value kill-used? ["loser dies; ties survive"] ["loser adopts winning species; ties unchanged; total population conserved"]))
       (list "rock_shape" "circle")
@@ -385,6 +393,7 @@ to capture-initial-config
       (list "scissors_shape" "x")
       (list "agent_size_patches" 1.4)
       (list "view_side_pixels" 750))
+    set initial-config sentence initial-config movement-configuration
   ]
 end
 
@@ -471,6 +480,7 @@ to validate-initial-layout
 end
 
 to validate-parameters
+  validate-movement
   if not member? initial-layout ["interior-Y" "random"] [
     error "initial-layout must be interior-Y or random."
   ]

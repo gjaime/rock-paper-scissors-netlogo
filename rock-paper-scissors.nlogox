@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <model version="NetLogo 7.0.4" snapToGrid="true">
   <code>extensions [csv]
-__includes ["rock-paper-scissors.nls"]
+__includes ["rock-paper-scissors.nls" "models/movement.nls"]
 
 ; Open the included .nls file in the Code tab to edit the algorithm.
 </code>
@@ -63,12 +63,18 @@ setup</button>
     </chooser>
     <switch x="10" y="850" height="40" on="true" variable="kill-?" width="250" display="kill-?" />
     <monitor x="10" precision="0" y="910" height="70" fontSize="11" width="250" display="Conversions">total-conversions</monitor>
+    <chooser x="10" y="990" width="250" height="60" display="movement-mode" variable="movement-mode" current="0">
+      <choice type="string" value="random" />
+      <choice type="string" value="hunt-prey" />
+    </chooser>
+    <input x="10" y="1055" width="250" height="60" variable="vision-radius" type="number" multiline="false">20.0</input>
+    <slider x="10" y="1120" width="250" height="50" variable="attraction-strength" display="attraction-strength" min="0" max="5" step="0.1" default="2.0" direction="Horizontal" />
   </widgets>
   <info>## ROCK, PAPER, SCISSORS
 
 Open README.md or README.es.md for the full guides. Choose initial-layout (interior-Y or random) and kill-?, then press Setup. Run / pause toggles execution. Equal species tie. Rock beats scissors; scissors beat paper; paper beats rock.
 
-With kill-? on the loser dies; with it off the loser converts into the winning species and the initial total is conserved. The layout and rule are frozen at Setup. All agents move uniformly to one of eight neighboring patches before disjoint random pairs meet on destination patches. Both world axes wrap.
+With kill-? on the loser dies; with it off the loser converts into the winning species and the initial total is conserved. The layout and rule are frozen at Setup. All agents choose a destination using movement-mode before disjoint random pairs meet on destination patches. Both world axes wrap.
 
 ## SAVING AND EXPERIMENTS
 
@@ -84,6 +90,23 @@ Elige initial-layout y kill-? y pulsa Setup. kill-? activado mata al perdedor; d
 Conversion batch: 200-horizon-random-convert runs 200 random seeds with kill-? off through exactly 30,000 steps, retaining a constant-composition tail if fixation occurs. The Python runner saves all trajectories and analyzes each coexistence window separately.
 
 Lote de conversión: 200-horizon-random-convert usa kill-? apagado y 200 semillas aleatorias hasta exactamente 30,000 pasos. Si ocurre fijación, conserva la cola de composición constante; el análisis espectral usa la fase de coexistencia.
+
+
+## Movement
+
+movement-mode: random or hunt-prey. Vision radius 0 means global vision;
+positive values limit prey search to that many patches (default 20).
+Attraction strength 0 reproduces random movement; higher values favor
+neighboring cells closer to the nearest species this agent can defeat.
+All decisions precede movement; distances wrap at both boundaries.
+Setup freezes movement controls. No visible prey gives a uniform step.
+
+## Movimiento
+
+Elige random o hunt-prey. Radio 0: visión global; radio positivo: visión
+local (20 por defecto). La fuerza 0 reproduce el movimiento aleatorio;
+valores mayores favorecen acercarse a la presa más cercana.
+Setup aplica y congela estos controles para la corrida.
 </info>
   <turtleShapes>
     <shape name="default" rotatable="true" editableColorIndex="0">
@@ -216,6 +239,15 @@ repeat 30 [go]</previewCommands>
         </enumeratedValueSet>
         <enumeratedValueSet variable="kill-?">
           <value value="true" />
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="movement-mode">
+          <value value="&quot;random&quot;" />
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="vision-radius">
+          <value value="20" />
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="attraction-strength">
+          <value value="2" />
         </enumeratedValueSet>
       </constants>
       <subExperiments>
@@ -391,6 +423,15 @@ repeat 30 [go]</previewCommands>
         <enumeratedValueSet variable="kill-?">
           <value value="true" />
         </enumeratedValueSet>
+        <enumeratedValueSet variable="movement-mode">
+          <value value="&quot;random&quot;" />
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="vision-radius">
+          <value value="20" />
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="attraction-strength">
+          <value value="2" />
+        </enumeratedValueSet>
       </constants>
       <subExperiments>
         <subExperiment>
@@ -565,6 +606,15 @@ repeat 30 [go]</previewCommands>
         <enumeratedValueSet variable="kill-?">
           <value value="true" />
         </enumeratedValueSet>
+        <enumeratedValueSet variable="movement-mode">
+          <value value="&quot;random&quot;" />
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="vision-radius">
+          <value value="20" />
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="attraction-strength">
+          <value value="2" />
+        </enumeratedValueSet>
       </constants>
       <subExperiments>
         <subExperiment>
@@ -639,6 +689,15 @@ repeat 30 [go]</previewCommands>
         </enumeratedValueSet>
         <enumeratedValueSet variable="kill-?">
           <value value="true" />
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="movement-mode">
+          <value value="&quot;random&quot;" />
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="vision-radius">
+          <value value="20" />
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="attraction-strength">
+          <value value="2" />
         </enumeratedValueSet>
       </constants>
       <subExperiments>
@@ -814,6 +873,15 @@ repeat 30 [go]</previewCommands>
         <enumeratedValueSet variable="kill-?">
           <value value="false" />
         </enumeratedValueSet>
+        <enumeratedValueSet variable="movement-mode">
+          <value value="&quot;random&quot;" />
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="vision-radius">
+          <value value="20" />
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="attraction-strength">
+          <value value="2" />
+        </enumeratedValueSet>
       </constants>
       <subExperiments>
         <subExperiment>
@@ -987,6 +1055,15 @@ repeat 30 [go]</previewCommands>
         </enumeratedValueSet>
         <enumeratedValueSet variable="kill-?">
           <value value="false" />
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="movement-mode">
+          <value value="&quot;random&quot;" />
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="vision-radius">
+          <value value="20" />
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="attraction-strength">
+          <value value="2" />
         </enumeratedValueSet>
       </constants>
       <subExperiments>
@@ -1162,6 +1239,15 @@ repeat 30 [go]</previewCommands>
         <enumeratedValueSet variable="kill-?">
           <value value="false" />
         </enumeratedValueSet>
+        <enumeratedValueSet variable="movement-mode">
+          <value value="&quot;random&quot;" />
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="vision-radius">
+          <value value="20" />
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="attraction-strength">
+          <value value="2" />
+        </enumeratedValueSet>
       </constants>
       <subExperiments>
         <subExperiment>
@@ -1237,6 +1323,15 @@ setup</setup>
         </enumeratedValueSet>
         <enumeratedValueSet variable="kill-?">
           <value value="true" />
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="movement-mode">
+          <value value="&quot;random&quot;" />
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="vision-radius">
+          <value value="20" />
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="attraction-strength">
+          <value value="2" />
         </enumeratedValueSet>
       </constants>
       <subExperiments>
@@ -1314,6 +1409,15 @@ setup</setup>
         </enumeratedValueSet>
         <enumeratedValueSet variable="kill-?">
           <value value="false" />
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="movement-mode">
+          <value value="&quot;random&quot;" />
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="vision-radius">
+          <value value="20" />
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="attraction-strength">
+          <value value="2" />
         </enumeratedValueSet>
       </constants>
       <subExperiments>

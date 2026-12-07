@@ -2,7 +2,7 @@
 
 [Español](README.es.md)
 
-A reproducible 2D population model for **NetLogo 7.0.4**, with two initial layouts and two interaction rules. Defaults: 200 agents per species in a periodic 100 × 100 world. The interface and code are in English; the Info tab also contains Spanish instructions.
+A reproducible 2D population model for **NetLogo 7.0.4**, with two initial layouts, two movement modes and two interaction rules. Defaults: 200 agents per species in a periodic 100 × 100 world. The interface and code are in English; the Info tab also contains Spanish instructions.
 
 **Extended models: 5 and 15 species**
 
@@ -23,7 +23,7 @@ Both rule sets can be represented by an ordered cycle: each species defeats the 
 
 In the extended models, `agents-per-species` sets the equal starting populations. `initial-layout` selects `rectangular-clusters` or `random`; `kill-?` selects elimination or conversion. Group centers are equally spaced on a circle with radius 35% of the world side. Automatic sizing targets at most 3% global occupancy, then enlarges until **every pair of rectangles is separated by at least `min-cluster-gap` (30 by default), including through the periodic boundaries**. The default minimum distances between occupied patch centers are 45 and approximately 30.48 patches. Random layouts use distinct initial patches throughout the world; automatic sizes are 159 × 159 and 224 × 224 respectively. The view remains 750 × 750 pixels in both variants.
 
-Setup freezes the seed, populations, rules and layout. **New seed and setup** starts a new seed; **Save run CSV** exports every species, counters and the full initial configuration into `runs/`, using a timestamp plus `rpsls` or `rps15`. The configuration includes the dominance rules, colors, shapes, cluster bounds, density and measured minimum cluster separation. Keep the `models/` folder beside the model files.
+Setup freezes the seed, populations, rules, layout and movement settings. **New seed and setup** starts a new seed; **Save run CSV** exports every species, counters and the full initial configuration into `runs/`, using a timestamp plus `rpsls` or `rps15`. The configuration includes the dominance rules, colors, shapes, cluster bounds, density and measured minimum cluster separation. Keep the `models/` folder beside the model files.
 
 With more than three species, **the first extinction does not generally determine the eventual winner**. A definitive winner is inferred only when one remaining species defeats every other survivor; otherwise the outcome remains unresolved. Simultaneous first extinctions are all recorded. Interactive runs stop at fixation or `max-steps` (60,000 by default); `go-for-horizon` continues to the exact limit and `go-for-outcome` can stop once a winner is inferable.
 
@@ -289,7 +289,7 @@ Both recordings use 200 agents per species, rectangular Y clusters, seed 42 and 
 | Path | Contents |
 | --- | --- |
 | `rock-paper-scissors.nlogox`, `rock-paper-scissors.nls` | NetLogo model and agent rules |
-| `models/` | Shared engine and rule definitions for the 5- and 15-species models |
+| `models/` | Shared movement for all models, plus the extended agent engine and dominance rules |
 | [analysis/](analysis/README.md) | Population analysis code |
 | `scripts/` | Batch simulations and GIF recording |
 | `tests/` | Automated checks |
@@ -300,9 +300,9 @@ Run the Python module commands below from the project root. Analysis code is ver
 
 Create a `runs` folder beside the model if it is missing (`mkdir -p runs`). The whole folder is excluded by `.gitignore`.
 
-Open **`rock-paper-scissors.nlogox`**, keeping `rock-paper-scissors.nls` beside it. NetLogo's bundled CSV extension is sufficient; Python is only needed for the optional analysis tools.
+Open **`rock-paper-scissors.nlogox`**, keeping `rock-paper-scissors.nls` and the `models/` folder beside it. NetLogo's bundled CSV extension is sufficient; Python is only needed for the optional analysis tools.
 
-1. Select **`initial-layout`** and **`kill-?`**.
+1. Select **`initial-layout`**, **`movement-mode`** and **`kill-?`**.
 2. Press **Setup**, then **Run / pause**. **Step** advances one tick.
 3. Read the population plots, counters and visible log.
 4. Press **Save run CSV** to save the trajectory, summary and initial configuration in `runs/`, using the Setup timestamp automatically. No filename or folder dialog appears.
@@ -318,9 +318,29 @@ The default Y uses 10-column × 20-row rectangles. In a 100 × 100 world, rock o
 
 Rock is an orange **circle**, paper a blue **square**, and scissors a pink **X**. Drawn size affects appearance only. Agents are turtles; patches are spatial cells. With 200 agents per species, each species initially occupies 200 distinct patches within a 10,000-patch universe.
 
+**Movement: random walks or prey seeking**
+
+All three variants offer the same movement controls, implemented in `models/movement.nls`:
+
+| Control | Default | Meaning |
+| --- | --- | --- |
+| `movement-mode` | `random` | Uniform random walk, or `hunt-prey` to favor approaching prey |
+| `vision-radius` | 20 | Detection distance in patches; **0 searches the entire world** |
+| `attraction-strength` | 2 | Distance bias from 0 to 5; **0 reproduces the original random walk exactly** |
+
+In `hunt-prey`, each agent selects the nearest agent of a species it can defeat, within its detection radius. Equal-distance targets are chosen randomly. An agent with no visible prey takes a uniform random step. Each species can both hunt its prey and be hunted by its predators; there is no separate fleeing rule.
+
+This is a probabilistic attraction, rather than a physical gravity force. For each of the eight neighboring cells $c$, the probability of choosing it is proportional to $e^{-a d(c,p)}$, where $a$ is `attraction-strength` and $p$ is the selected prey's position at the start of the tick. Larger values favor cells closer to the target; every direction retains positive probability. Agents keep the same one-neighbor step, and all choose their destinations before anyone moves. Residual randomness permits encounters without forcing equal-speed agents into a deterministic chase.
+
+Target selection and step probabilities use the shortest periodic Euclidean distance, including across seams, as provided by NetLogo's [distance](https://docs.netlogo.org/dict/distance.html) and [in-radius](https://docs.netlogo.org/dict/in-radius.html) primitives. Setup freezes all movement controls. The run's configuration CSV records `movement_mode`, `vision_radius_patches`, `vision_scope`, `attraction_strength` and the movement rule.
+
+Select `hunt-prey`, leave radius 20 and strength 2, then press **Setup** and **Run / pause** to try it. Both layouts and both interaction rules remain available. The published GIFs and existing studies use `random` movement.
+
+Both Python batch runners accept `--movement-mode hunt-prey --vision-radius 20 --attraction-strength 2`. Their default remains `random`; the existing BehaviorSpace protocols explicitly select it. Snapshots include the movement source, and resuming a suite retains its original settings. Layout-comparison tools reject mixed movement dynamics; older exports without movement fields are read as random walks. To compare movement itself, hold the population, universe, layout and interaction rule fixed, and treat movement as the experimental factor.
+
 **Interactions and time**
 
-At each tick all agents first choose one of eight neighboring patches uniformly. A diagonal is one lattice step. Both axes wrap. Only sharing a destination patch counts as contact; crossing paths or exchanging patches does not count.
+At each tick all agents first move to one of eight neighboring patches according to the selected movement rule. A diagonal is one lattice step. Both axes wrap. Only sharing a destination patch counts as contact; crossing paths or exchanging patches does not count.
 
 Each occupied patch shuffles its agents into disjoint pairs. Each agent participates at most once per tick; an unpaired agent does not fight. Each pair follows the dominance cycle above; equal species tie.
 
@@ -338,7 +358,7 @@ Both approaches study how interactions change population abundances and can prod
 | Aspect | Classic predator–prey Lotka–Volterra | This simulation |
 | --- | --- | --- |
 | Interaction structure | One prey species and one predator species | Three species in a cyclic dominance relationship |
-| Representation | Deterministic, continuous population equations with well-mixed interactions | Finite agents, random movement, local pairings and discrete steps |
+| Representation | Deterministic, continuous population equations with well-mixed interactions | Finite agents, random or prey-seeking movement, local pairings and discrete steps |
 | Population changes | Prey reproduction, predation, predator reproduction and natural predator mortality | Encounter-driven elimination or conversion; no intrinsic births or spontaneous deaths |
 | Total population | Generally changes | Decreases with elimination; stays constant with conversion |
 
@@ -373,6 +393,9 @@ These approximations provide a bridge to population equations. The NetLogo simul
 | --- | ---: | --- |
 | `initial-rocks`, `initial-papers`, `initial-scissors` | 200 each | Nonnegative integers, at least one agent overall |
 | `initial-layout` | `interior-Y` | Rectangular clusters or random placement |
+| `movement-mode` | `random` | Random walk or `hunt-prey` |
+| `vision-radius` | 20 | Prey detection radius; 0 means global |
+| `attraction-strength` | 2 | Hunting distance bias; 0 gives the exact random baseline |
 | `kill-?` | on | Elimination on; conversion off |
 | `auto-world-size?` | on | Approximately 6% initial occupancy, increasing size if Y geometry requires it |
 | `world-side` | 100 | Patches per side; manual when automatic sizing is off |
@@ -382,7 +405,7 @@ These approximations provide a bridge to population equations. The NetLogo simul
 | `show-log?` | on | Visible log and automatic final summary |
 | `save-history?` | on | Retain every step, including zero, for CSV export |
 
-**Setup freezes the layout, interaction rule, initial counts, seed, step limit and history setting for that run.** Changing `kill-?` or `initial-layout` requires another Setup. Visible log controls can be changed while paused. The same seed and settings reproduce the trajectory in the tested NetLogo version. Y positions are fixed; random positions depend on the seed.
+**Setup freezes the layout, movement controls, interaction rule, initial counts, seed, step limit and history setting for that run.** Changing `kill-?`, `initial-layout` or any movement control requires another Setup. Visible log controls can be changed while paused. The same seed and settings reproduce the trajectory in the tested NetLogo version. Y positions are fixed; random positions depend on the seed.
 
 Automatic sizing starts at `ceil(sqrt(initial total / 0.06))`, with a minimum of 30, then enlarges until the selected layout fits. With 600 agents the universe is 100 × 100. With 3,000 agents it is 230 × 230 for Y clusters and 224 × 224 for random placement. The view remains 750 × 750 pixels; each plot is 850 × 350 pixels.
 
@@ -394,7 +417,7 @@ Automatic sizing starts at `ceil(sqrt(initial total / 0.06))`, with a minimum of
 | --- | --- |
 | `-populations.csv` | Every step from zero: populations, total, deaths, encounters and conversions, per-step and cumulative |
 | `-summary.csv` | Last observed state, extinction steps, timestamp, initial counts, seed, layout and interaction mode |
-| `-config.csv` | Immutable `parameter,value` snapshot: universe dimensions and patch count, occupied patches per species, density, seed, NetLogo version, periodic boundaries, layout, rules and shapes |
+| `-config.csv` | Immutable `parameter,value` snapshot: universe dimensions and patch count, occupied patches per species, density, seed, NetLogo version, periodic boundaries, layout, movement settings, rules and shapes |
 
 Export before Setup or closing NetLogo: **disk saving still requires pressing Save run CSV**. Move all three files together if organizing runs into a folder. Older population CSV files remain readable. The analysis tool discovers matching configuration and summary files beside the population CSV.
 
@@ -490,6 +513,8 @@ Integration checks run against the actual NetLogo engine and bundled Java runtim
 Run the same command with `tests/VerifyVariants.java` and `tests/VerifyExports.java` for the layout/conversion and export checks. Run `.venv/bin/python -m unittest discover -s tests -p 'test_*.py'` for the table, interface and synthetic curve-fit tests. Checks cover both interaction rules, constant total in conversion mode, both placements, random-layout reproducibility, initial separation through periodic seams, conversion of shapes, frozen configuration, complete history, timestamped CSV files, stopping conditions and recovery of a known logistic curve.
 
 `tests/VerifyExtended.java` checks both extended models with the same Java command, passing `rock-paper-scissors-lizard-spock.nlogox` or `rock-paper-scissors-15.nlogox` instead of the classic model. It covers the requested population/world defaults, periodic cluster separation, every ordered matchup in both modes, conversion appearance, multi-species winner inference, reproducibility and dynamic CSV exports. Run the classic `VerifyExports.java` with `-Duser.language=es -Duser.country=MX` as well to exercise localized timestamps; English and Spanish month/AM-PM formats are supported.
+
+`tests/VerifyMovement.java` takes any of the three model paths with the same Java command. It checks local/global prey selection, periodic distances, weighted steps, simultaneous planning, encounters, conservation, frozen movement metadata and seed replay. Twelve hashes captured before the movement change verify the complete original histories, agent states and RNG continuation for both layouts and interaction modes. Strength zero must also reproduce the random walk exactly.
 
 `tests/VerifyHorizon.java` checks that fixed-horizon conversion reproduces ordinary movement before fixation, retains an absorbing tail, records extinction times and stops at the exact requested step. Batch analysis tests reject incomplete histories, population loss, inconsistent counters and spontaneous reappearance, and check plateau thresholds and the bootstrap comparison.
 

@@ -1,0 +1,83 @@
+; Shared lattice movement for the classic and extended models.
+; The random branch deliberately retains the original RNG call sequence.
+
+to initialize-movement
+  set actual-movement-mode movement-mode
+  set vision-radius-used vision-radius
+  set attraction-used attraction-strength
+end
+
+to validate-movement
+  if not member? movement-mode ["random" "hunt-prey"] [error "Unknown movement-mode."]
+  if not is-number? vision-radius or vision-radius < 0 [error "vision-radius must be nonnegative; zero means global vision."]
+  if not is-number? attraction-strength or attraction-strength < 0 or attraction-strength > 5 [
+    error "attraction-strength must lie between zero and five."
+  ]
+end
+
+to move-agents
+  ifelse actual-movement-mode = "random" or attraction-used = 0 [
+    ask turtles [move-to one-of neighbors]
+  ] [
+    ; Every decision sees positions and species from the same starting state.
+    plan-prey-moves
+    ask turtles [move-to planned-site]
+  ]
+end
+
+to plan-prey-moves
+  ask turtles [set planned-site hunting-destination]
+end
+
+to-report nearest-prey
+  let visible turtles
+  if vision-radius-used > 0 [set visible turtles in-radius vision-radius-used]
+  let edible visible with [can-hunt? myself self]
+  if not any? edible [report nobody]
+  ; distance respects the torus; equal-distance targets are chosen randomly.
+  report min-one-of edible [distance myself]
+end
+
+to-report prey-step-weights [prey-agent]
+  let sites sort neighbors
+  let distances map [site -> [distance prey-agent] of site] sites
+  let nearest-distance min distances
+  ; Stable softmax: at least one weight is one, even for distant targets.
+  ; All eight directions retain positive probability for finite strength.
+  report map [d -> exp (attraction-used * (nearest-distance - d))] distances
+end
+
+to-report hunting-destination
+  let prey-agent nearest-prey
+  if prey-agent = nobody [report one-of neighbors]
+  let sites sort neighbors
+  let weights prey-step-weights prey-agent
+  let draw random-float (sum weights)
+  let cumulative 0
+  let selected last sites
+  let found? false
+  (foreach sites weights [[site weight] ->
+    if not found? [
+      set cumulative cumulative + weight
+      if draw < cumulative [set selected site set found? true]
+    ]
+  ])
+  report selected
+end
+
+to-report movement-description
+  if actual-movement-mode = "random" or attraction-used = 0 [
+    report "uniform choice among 8 neighboring patches; all move before encounters"
+  ]
+  report "nearest edible target; softmax of negative wrapped neighbor distance; simultaneous decisions; uniform fallback without visible prey"
+end
+
+to-report movement-configuration
+  report (list
+    (list "movement_mode" actual-movement-mode)
+    (list "vision_radius_patches" vision-radius-used)
+    (list "vision_scope" (ifelse-value (vision-radius-used = 0) ["global"] ["local"]))
+    (list "attraction_strength" attraction-used)
+    (list "movement_step" "exactly one of 8 neighboring patches; diagonal counts as one lattice step")
+    (list "hunt_step_probability" "exp(-strength * target distance) normalized over the 8 neighbors"))
+end

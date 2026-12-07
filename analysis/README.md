@@ -8,6 +8,7 @@ Run modules from the repository root after installing `requirements-analysis.txt
 | --- | --- |
 | `analysis.report_extended_study` | Matched-layout outcome report and total/species decay parameters with bootstrap comparisons |
 | `analysis.analyze_extended_batch` | Four-cell batch summaries, extinction ranks, uniform-reference tests and ensemble figures |
+| `analysis.movement` | Movement metadata validation, legacy defaults and matched-study guards |
 | `analysis.extinction_order` | Extinction ties, censoring, first/second loser frequencies and Holm correction |
 | `analysis.analyze_cyclic_run` | Species-aware validation, plots and outcome summaries for the 5- and 15-species models |
 | `analysis.outcomes` | First extinction, observed fixation and rule-inferred winner from a trajectory |
@@ -39,3 +40,5 @@ Use `--help` with a module to inspect its options. `analysis.outcomes` and `anal
 Only Python source files and this guide are versioned in this directory. Write generated outputs to `runs/analysis/`; other artifacts placed here are ignored.
 
 En español: esta carpeta contiene el código de análisis, no los resultados. Ejecuta los módulos desde la raíz con `python -m analysis.NOMBRE`. Los lotes se ejecutan con `python -m scripts.run_batch`. Los resultados y bitácoras locales siguen excluidos de Git y pendientes de publicar.
+
+Both batch runners accept `--movement-mode hunt-prey --vision-radius 20 --attraction-strength 2`; omit them for the original random walk. Movement parameters are saved in manifests and run configurations. Matched-layout comparisons require the same effective movement dynamics; legacy exports without these fields imply random movement.

@@ -17,6 +17,7 @@ from .analyze_oscillations import spectral_metrics, entropy, serializable, SPECI
 from .outcomes import classify_counts
 from .summarize_batch import read_final_rows, wilson_interval
 from .provenance import snapshot_analysis_code
+from .movement import movement_signature
 
 HEADER = ('step,rock,paper,scissors,total,living_species,step_deaths,total_deaths,'
           'step_encounters,total_encounters,step_conversions,total_conversions')
@@ -91,6 +92,10 @@ def analyze_batch(rows, folder, manifest):
         if hashlib.sha256((folder/'model'/name).read_bytes()).hexdigest() != manifest[key]:
             raise ValueError('The saved model snapshot hash has changed.')
 
+    for name, digest in manifest.get('included_source_sha256', {}).items():
+        if hashlib.sha256((folder/'model'/name).read_bytes()).hexdigest() != digest:
+            raise ValueError('The saved included-source snapshot hash has changed.')
+
     metrics_rows = []; species_rows = []; block_rows = []; examples = []
     diversities = np.empty((n, horizon+1))
     coexist = np.empty((n, horizon+1), dtype=bool)
@@ -107,6 +112,8 @@ def analyze_batch(rows, folder, manifest):
         validate_trajectory(values, horizon, total)
         validated_rows += len(values)
         metadata = read_metadata(path); config = metadata['configuration']
+        if movement_signature(config) != movement_signature(manifest):
+            raise ValueError('Run movement differs from its batch manifest.')
         expected = {'seed': str(seed), 'layout': manifest['initial_layout'],
                     'interaction_mode': 'convert', 'kill_mode': 'false',
                     'step_limit': str(horizon), 'initial_total_agents': str(total),

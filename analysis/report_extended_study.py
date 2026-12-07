@@ -16,6 +16,7 @@ from scipy.stats import mannwhitneyu
 from .analyze_run import fit_series, plt
 from .compare_decay_batches import decline_metrics, prediction
 from .extinction_order import holm_adjust
+from .movement import movement_signature
 
 
 def write_json(path, value):
@@ -175,6 +176,10 @@ def load_cohorts(suites):
         conditions = lambda c: {(r['world_width'], r['world_height'], r['initial_total']) for r in c['reports']}
         if conditions(clusters) != conditions(random) or len(conditions(clusters)) != 1:
             raise ValueError('World size or initial population is confounded with layout.')
+        signatures = {movement_signature(r) for c in (clusters, random) for r in c['reports']}
+        signatures.update(movement_signature(c['manifest']) for c in (clusters, random))
+        if len(signatures) != 1:
+            raise ValueError('Movement settings are confounded with layout.')
         if clusters['manifest']['step_limit'] != random['manifest']['step_limit']:
             raise ValueError('Observation limits differ.')
         common_end = min(r['steps'] for c in (clusters, random) for r in c['reports'])

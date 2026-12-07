@@ -29,7 +29,8 @@ def record(args):
     stamp = datetime.now(ZoneInfo('America/Mexico_City')).strftime('%Y-%m-%d_%H-%M-%S-%f')
     folder = ROOT/'runs/documentation'/('gif-'+stamp)
     model = folder/'model'; model.mkdir(parents=True)
-    for name in ('rock-paper-scissors.nlogox', 'rock-paper-scissors.nls'):
+    for name in ('rock-paper-scissors.nlogox', 'rock-paper-scissors.nls', 'models/movement.nls'):
+        (model/name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT/name, model/name)
     command = [str(args.netlogo/'lib/runtime/bin/java'), '-Xmx512m', '-XX:ActiveProcessorCount=2',
                '-Djava.awt.headless=true', '-Dnetlogo.extensions.dir='+str(args.netlogo/'extensions'),
@@ -119,6 +120,8 @@ def record(args):
                 'source_sha256': hashlib.sha256(source.read_bytes()).hexdigest(),
                 'model_sha256': hashlib.sha256((model/'rock-paper-scissors.nlogox').read_bytes()).hexdigest(),
                 'code_sha256': hashlib.sha256((model/'rock-paper-scissors.nls').read_bytes()).hexdigest(),
+                'included_source_sha256': {'models/movement.nls': hashlib.sha256((model/'models/movement.nls').read_bytes()).hexdigest()},
+                'movement_mode': 'random',
                 'gif_sha256': hashlib.sha256(output.read_bytes()).hexdigest(), 'command': command}
     (folder/'capture-manifest.json').write_text(json.dumps(manifest, indent=2)+'\n')
     print(f'Saved {len(frames)} native simulation frames: {output} ({output.stat().st_size/1024/1024:.2f} MiB)')

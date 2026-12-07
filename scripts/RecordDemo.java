@@ -33,6 +33,7 @@ public class RecordDemo {
             world.command("set initial-rocks " + population + " set initial-papers " + population
                 + " set initial-scissors " + population + " set initial-layout " + quoted(layout)
                 + " set kill-? " + mode.equals("kill") + " set seed " + seed
+                + " set movement-mode \"random\""
                 + " set max-steps " + steps
                 + " set auto-world-size? true set show-log? false set save-history? true setup");
             try (PrintWriter rows = new PrintWriter(folder.resolve("frames.csv").toFile())) {

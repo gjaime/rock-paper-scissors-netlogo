@@ -20,6 +20,7 @@ import time
 import xml.etree.ElementTree as ET
 
 from analysis.provenance import snapshot_analysis_code
+from analysis.movement import (movement_settings, movement_signature, movement_from_args, add_movement_arguments)
 
 ROOT = Path(__file__).resolve().parents[1]
 MODELS = {'rpsls': ('rock-paper-scissors-lizard-spock.nlogox', 150),
@@ -42,7 +43,8 @@ def seed_schedule(count, master_seed):
     return [seeds[start:start + count] for start in range(0, len(seeds), count)]
 
 
-def experiment_model(model, mode, seeds, output, steps, population, layout, world_side=None):
+def experiment_model(model, mode, seeds, output, steps, population, layout, world_side=None,
+                     movement_mode="random", vision_radius=20, attraction_strength=2):
     model = deepcopy(model)
     experiments = model.find('experiments')
     experiments.clear()
@@ -59,7 +61,9 @@ def experiment_model(model, mode, seeds, output, steps, population, layout, worl
     constants = ET.SubElement(trial, 'constants')
     settings = {'agents-per-species': population, 'min-cluster-gap': 30, 'max-steps': steps,
                 'auto-world-size?': 'true', 'show-log?': 'false', 'save-history?': 'true',
-                'kill-?': str(mode == 'kill').lower(), 'initial-layout': json.dumps(layout)}
+                'kill-?': str(mode == 'kill').lower(), 'initial-layout': json.dumps(layout),
+                'movement-mode': json.dumps(movement_mode), 'vision-radius': vision_radius,
+                'attraction-strength': attraction_strength}
     if world_side is not None:
         settings.update({'auto-world-size?': 'false', 'world-side': world_side})
     for name, value in settings.items():
@@ -75,7 +79,7 @@ def experiment_model(model, mode, seeds, output, steps, population, layout, worl
 
 
 
-def reference_settings(folder):
+def reference_settings(folder, movement=None):
     """Match actual baseline universes and exclude every baseline trial seed."""
     folder = Path(folder).resolve()
     manifest = json.loads((folder / 'manifest.json').read_text())
@@ -83,6 +87,8 @@ def reference_settings(folder):
     for name in manifest['cells']:
         cell = json.loads((folder / name / 'manifest.json').read_text())
         excluded.update(cell['seeds'])
+        if movement is not None and movement_signature(cell) != movement_signature(movement):
+            raise ValueError('Reference suite uses different movement settings.')
     worlds = {}
     for variant, (_, population) in MODELS.items():
         files = sorted((folder / (variant + '-kill') / 'individual').glob('*-config.csv'))
@@ -90,6 +96,8 @@ def reference_settings(folder):
             raise ValueError('Reference suite needs at least one completed kill run per variant.')
         with files[0].open(newline='') as stream:
             config = {row['parameter']: row['value'] for row in csv.DictReader(stream)}
+        if movement is not None and movement_signature(config) != movement_signature(movement):
+            raise ValueError('Reference run uses different movement settings.')
         side = int(config['world_width'])
         if int(config['world_height']) != side or config['wrap_x'] != 'true' or config['wrap_y'] != 'true':
             raise ValueError('Reference world must be a periodic square.')
@@ -133,6 +141,7 @@ def set_cell_threads(cell, threads):
     write_json(cell / 'manifest.json', manifest)
 
 def prepare(args):
+    movement = movement_from_args(args)
     base = ROOT / 'runs' / ('extended-suite-' + datetime.now(ZoneInfo('America/Mexico_City')).strftime('%Y-%m-%d_%H-%M-%S'))
     folder = base
     suffix = 0
@@ -141,7 +150,7 @@ def prepare(args):
         folder = base.with_name(base.name + f'_{suffix}')
     folder.mkdir(parents=True)
     reference = getattr(args, 'reference_suite', None)
-    worlds, excluded = reference_settings(reference) if reference else ({}, set())
+    worlds, excluded = reference_settings(reference, movement) if reference else ({}, set())
     master = args.master_seed if args.master_seed is not None else secrets.randbits(64)
     schedules = seed_schedule(args.runs, master)
     while excluded.intersection(seed for cell in schedules for seed in cell):
@@ -159,13 +168,14 @@ def prepare(args):
         for source in sorted((ROOT / 'models').glob('*.nls')):
             shutil.copy2(source, cell / 'model' / 'models' / source.name)
         model = experiment_model(ET.parse(ROOT / filename).getroot(), mode, schedules[index],
-                                 cell / 'individual', args.max_steps, population, args.layout, worlds.get(variant))
+                                 cell / 'individual', args.max_steps, population, args.layout, worlds.get(variant),
+                                 movement["movement_mode"], movement["vision_radius_patches"], movement["attraction_strength"])
         ET.indent(model, space='  ')
         model_path = cell / 'model' / filename
         ET.ElementTree(model).write(model_path, encoding='utf-8', xml_declaration=True)
         hashes = {str(p.relative_to(cell / 'model')): hashlib.sha256(p.read_bytes()).hexdigest()
                   for p in (cell / 'model').rglob('*') if p.is_file()}
-        manifest = {'ruleset': variant, 'interaction_mode': mode, 'requested_runs': args.runs,
+        manifest = {**movement, 'ruleset': variant, 'interaction_mode': mode, 'requested_runs': args.runs,
                     'initial_per_species': population, 'initial_layout': args.layout,
                     'step_limit': args.max_steps, 'min_cluster_gap': 30,
                     'stop_rule': 'fixed-horizon' if mode == 'convert' else 'fixation-or-limit',
@@ -186,7 +196,7 @@ def prepare(args):
             writer.writerows(enumerate(schedules[index], 1))
         cells.append(cell)
     code_hashes = snapshot_analysis_code(folder / 'analysis' / 'code')
-    manifest = {'created_at': now(), 'status': 'prepared', 'runs_per_cell': args.runs,
+    manifest = {**movement, 'created_at': now(), 'status': 'prepared', 'runs_per_cell': args.runs,
                 'total_runs': 4 * args.runs, 'step_limit': args.max_steps,
                 'master_seed': master, 'seed_method': 'Globally distinct random 31-bit seeds from the saved random master seed',
                 'initial_layout': args.layout, 'parallel_cells': args.jobs,
@@ -278,6 +288,8 @@ def completed_exports(cell, manifest):
             names = next(csv.reader([config['species_order_csv']]))
             if config.get('schema_version') != 'cyclic-1' or config['ruleset'] != manifest['ruleset']:
                 raise ValueError('Unexpected configuration schema or ruleset')
+            if movement_signature(config) != movement_signature(manifest):
+                raise ValueError('Unexpected movement settings')
             if config['interaction_mode'] != manifest['interaction_mode'] or config['layout'] != manifest['initial_layout']:
                 raise ValueError('Unexpected interaction or placement')
             if int(config['seed']) != seed or int(summary['seed']) != seed:
@@ -331,6 +343,10 @@ def prepare_resume(args):
     args.runs = manifest['runs_per_cell']
     args.max_steps = manifest['step_limit']
     args.layout = manifest['initial_layout']
+    movement = movement_settings(manifest)
+    args.movement_mode = movement['movement_mode']
+    args.vision_radius = movement['vision_radius_patches']
+    args.attraction_strength = movement['attraction_strength']
     if not args.share_with and manifest.get('share_with_suite'):
         args.share_with = Path(manifest['share_with_suite'])
     stamp = datetime.now(ZoneInfo('America/Mexico_City')).strftime('%Y-%m-%d_%H-%M-%S-%f')
@@ -483,6 +499,7 @@ def run_prepared(args, folder, cells, manifest):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    add_movement_arguments(parser)
     parser.add_argument('--runs', type=int, default=100, help='Trials in each of the four cells')
     parser.add_argument('--max-steps', type=int, default=60000)
     parser.add_argument('--layout', choices=['rectangular-clusters', 'random'], default='rectangular-clusters')
@@ -497,6 +514,10 @@ def main():
     parser.add_argument('--share-with', type=Path, help='Account for another active suite when scheduling workers')
     parser.add_argument('--workspace-budget', type=int, default=8, help='Maximum shared NetLogo workspaces')
     args = parser.parse_args()
+    try:
+        movement_from_args(args)
+    except ValueError as error:
+        parser.error(str(error))
     if min(args.runs, args.max_steps, args.jobs, args.threads, args.heap_mb) < 1:
         parser.error('Counts, steps, concurrency and heap size must be positive.')
     if args.workspace_budget < min(2, args.threads):
