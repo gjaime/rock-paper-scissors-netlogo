@@ -18,7 +18,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from scipy.optimize import least_squares
 from scipy.special import expit
-from outcomes import classify_run
+from .outcomes import classify_run
 
 SERIES = ('total', 'rock', 'paper', 'scissors')
 MODEL_COLORS = {'exponential': '#2864b7', 'hyperbolic': '#c57812', 'logistic': '#a12f86'}

@@ -1,7 +1,9 @@
 # Generated runs and unpublished research outputs
 /runs/
 /results/
-/analysis/
+/analysis/*
+!/analysis/*.py
+!/analysis/README.md
 /analyses/
 /analisis/
 /ANALYSIS_LOG*.md

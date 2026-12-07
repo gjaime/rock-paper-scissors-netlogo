@@ -16,7 +16,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 from scipy.ndimage import uniform_filter1d
 from scipy.signal import periodogram, welch, savgol_filter, find_peaks, spectrogram
-from analyze_run import load_population, read_metadata
+from .analyze_run import load_population, read_metadata
 
 SPECIES = ('rock', 'paper', 'scissors')
 COLORS = ('#ed7912', '#249bcb', '#ba2184')

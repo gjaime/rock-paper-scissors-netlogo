@@ -2,7 +2,7 @@ import csv
 from pathlib import Path
 import tempfile
 import unittest
-from outcomes import classify_counts, classify_run
+from analysis.outcomes import classify_counts, classify_run
 
 
 class OutcomeTests(unittest.TestCase):

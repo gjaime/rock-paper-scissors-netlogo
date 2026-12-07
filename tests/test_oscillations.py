@@ -1,7 +1,7 @@
 import unittest
 try:
     import numpy as np
-    from analyze_oscillations import spectral_metrics
+    from analysis.analyze_oscillations import spectral_metrics
 except ModuleNotFoundError:
     np=None
 

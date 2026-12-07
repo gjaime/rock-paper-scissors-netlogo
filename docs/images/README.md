@@ -14,8 +14,8 @@ Playback is accelerated and loops. [Elimination still](elimination.png) · [Conv
 Regenerate from the repository root after installing `requirements-analysis.txt`:
 
 ```sh
-OPENBLAS_NUM_THREADS=2 .venv/bin/python scripts/record_demo.py --mode kill --steps 2000 --frame-every 20 --output docs/images/elimination.gif
-OPENBLAS_NUM_THREADS=2 .venv/bin/python scripts/record_demo.py
+OPENBLAS_NUM_THREADS=2 .venv/bin/python -m scripts.record_demo --mode kill --steps 2000 --frame-every 20 --output docs/images/elimination.gif
+OPENBLAS_NUM_THREADS=2 .venv/bin/python -m scripts.record_demo
 ```
 
 Pass `--netlogo /path/to/netlogo` for another installation. The recorder also accepts `--layout`, `--seed`, `--population` and `--fps`.

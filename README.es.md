@@ -6,7 +6,7 @@ Modelo reproducible de poblaciones en 2D para **NetLogo 7.0.4**, con dos distrib
 
 **¿Por qué construirlo en NetLogo?**
 
-Este es un modelo didáctico para explorar cómo un juego conocido, con pocas reglas locales, puede producir dinámicas colectivas de población. NetLogo permite seguir agentes individuales, observar sus encuentros y ver las curvas poblacionales dentro del mismo experimento. Así se conectan las reglas microscópicas con los patrones macroscópicos, idea central de la [simulación basada en agentes](https://www.netlogo.org/about/).
+Este es un proyecto académico para explorar cómo un juego conocido, con pocas reglas locales, puede producir dinámicas colectivas de población. NetLogo permite seguir agentes individuales, observar sus encuentros y ver las curvas poblacionales dentro del mismo experimento. Así se conectan las reglas microscópicas con los patrones macroscópicos, idea central de la [simulación basada en agentes](https://www.netlogo.org/about/).
 
 La intención es plantear preguntas reproducibles: ¿cómo influye la separación inicial en el comienzo de los encuentros? ¿Qué cambia si el perdedor desaparece o cambia de especie? ¿Cómo varían la coexistencia, las extinciones, los periodos, las amplitudes y los desfases entre semillas, densidades y ventanas de observación? Las trayectorias y configuraciones guardadas permiten estudiarlo.
 
@@ -47,6 +47,19 @@ Ambas grabaciones usan 200 agentes por especie, rectángulos en Y, semilla 42 y 
 4,000 pasos de simulación, con un fotograma cada 25 pasos. Los encuentros convierten al perdedor; las poblaciones fluctúan mientras el total se conserva en 600. [Captura estática](docs/images/simulation.png).
 
 [Detalles y reproducción de las grabaciones](docs/images/README.md)
+
+**Estructura del proyecto**
+
+| Ruta | Contenido |
+| --- | --- |
+| `rock-paper-scissors.nlogox`, `rock-paper-scissors.nls` | Modelo NetLogo y reglas de los agentes |
+| [analysis/](analysis/README.md) | Código de análisis poblacional |
+| `scripts/` | Lotes de simulaciones y grabación de GIF |
+| `tests/` | Comprobaciones automáticas |
+| `docs/images/` | Demostraciones publicadas |
+| `runs/` | Datos locales y resultados generados; excluida de Git |
+
+Ejecuta los comandos de módulos Python desde la raíz del proyecto. El código se versiona en `analysis/`; los resultados de investigación permanecen locales en `runs/analysis/` y **Pendientes de publicar**.
 
 Crea la carpeta `runs` junto al modelo si falta (`mkdir -p runs`). Toda la carpeta queda excluida por `.gitignore`.
 
@@ -155,29 +168,29 @@ El lote predeterminado ejecuta **200 corridas con aniquilación**, 200 agentes p
 Después de instalar las dependencias de análisis indicadas abajo, ejecuta:
 
 ```sh
-.venv/bin/python run_batch.py --runs 200
+.venv/bin/python -m scripts.run_batch --runs 200
 ```
 
 Cada ejecución genera una nueva semilla maestra aleatoria y toma semillas de 31 bits sin repetir. La carpeta `runs/batch-*`, nombrada con timestamp, conserva `seeds.csv`, `manifest.json`, una copia del modelo, la tabla de BehaviorSpace, los CSV de población/configuración/resumen de cada corrida, `run-outcomes.csv` y `batch-results.png`/`.pdf`. Las gráficas muestran frecuencias de ganadores y primeros perdedores con intervalos marginales de Wilson al 95 %, tiempos de primera extinción y supervivientes previstos. Todos los datos generados quedan en `runs/`, excluida de Git.
 
-Usa `--master-seed ENTERO` para reproducir la lista de semillas, `--layout interior-Y` para rectángulos o `--runs NÚMERO` para cambiar el tamaño del lote. Para regenerar gráficas sin nuevas simulaciones: `.venv/bin/python run_batch.py --analyze-only runs/batch-TIMESTAMP`. La comparación con 1/3 requiere distribución aleatoria y cantidades iniciales iguales; los ganadores deducidos se distinguen de la fijación observada.
+Usa `--master-seed ENTERO` para reproducir la lista de semillas, `--layout interior-Y` para rectángulos o `--runs NÚMERO` para cambiar el tamaño del lote. Para regenerar gráficas sin nuevas simulaciones: `.venv/bin/python -m scripts.run_batch --analyze-only runs/batch-TIMESTAMP`. La comparación con 1/3 requiere distribución aleatoria y cantidades iniciales iguales; los ganadores deducidos se distinguen de la fijación observada.
 
 Tools → BehaviorSpace también incluye **`200-first-loss-random-kill`**, que usa `new-seed` antes de cada Setup y la misma detención temprana. Sus CSV individuales se guardan automáticamente en `runs/`; selecciona también una ruta dentro de `runs/` para la tabla. El programa Python garantiza además que no se repitan semillas dentro del lote y conserva su lista y una copia del modelo.
 
 Para **200 corridas de conversión de exactamente 30,000 pasos**, con semillas aleatorias distintas:
 
 ```sh
-.venv/bin/python run_batch.py --mode convert --runs 200 --max-steps 30000
+.venv/bin/python -m scripts.run_batch --mode convert --runs 200 --max-steps 30000
 ```
 
 Usa 200 agentes por especie, inicio aleatorio y `kill-?` apagado. A diferencia del lote de aniquilación, continúa hasta el horizonte solicitado incluso si ocurre fijación y conserva todos los pasos desde cero. La población sigue en 600. El equivalente en BehaviorSpace es `200-horizon-random-convert`. Su procedimiento `go-for-horizon` solo cambia la detención del lote; Run interactivo sigue parando en la fijación.
 
-Cada carpeta `runs/batch-convert-*` incluye los 600 CSV individuales y el análisis automático: `analysis/run-metrics.csv`, `species-metrics.csv`, `time-block-metrics.csv`, 200 informes JSON, `ensemble-dynamics.csv`, `batch-results.png`/`.pdf` y diagnósticos de frecuencia y fase. Los espectros usan la coexistencia; las colas posteriores a la extinción quedan fuera de la estimación de frecuencias. Los bloques de igual duración muestran cambios temporales. Los tiempos de primera extinción quedan censurados al llegar al horizonte. Los máximos espectrales y ajustes armónicos son descriptivos; se informa la cantidad de ciclos y la calidad del ajuste. Para repetir el análisis: `run_batch.py --analyze-only CARPETA` o `analyze_conversion_batch.py CARPETA`.
+Cada carpeta `runs/batch-convert-*` incluye los 600 CSV individuales y el análisis automático: `analysis/run-metrics.csv`, `species-metrics.csv`, `time-block-metrics.csv`, 200 informes JSON, `ensemble-dynamics.csv`, `batch-results.png`/`.pdf` y diagnósticos de frecuencia y fase. Los espectros usan la coexistencia; las colas posteriores a la extinción quedan fuera de la estimación de frecuencias. Los bloques de igual duración muestran cambios temporales. Los tiempos de primera extinción quedan censurados al llegar al horizonte. Los máximos espectrales y ajustes armónicos son descriptivos; se informa la cantidad de ciclos y la calidad del ajuste. Para repetir el análisis: `python -m scripts.run_batch --analyze-only CARPETA` o `python -m analysis.analyze_conversion_batch CARPETA`.
 
 Para comparar **mesetas y formas de caída con aniquilación**, ejecuta otro lote con `--layout interior-Y` y después:
 
 ```sh
-.venv/bin/python compare_decay_batches.py runs/LOTE-ALEATORIO runs/LOTE-RECTANGULOS \
+.venv/bin/python -m analysis.compare_decay_batches runs/LOTE-ALEATORIO runs/LOTE-RECTANGULOS \
   --output runs/analysis/elimination-layout-comparison
 ```
 
@@ -195,7 +208,7 @@ mkdir -p runs
   --model "$PWD/rock-paper-scissors.nlogox" \
   --experiment 100-runs-random-convert --threads 1 \
   --table "$PWD/runs/batch.csv"
-python3 summarize_batch.py runs/batch.csv --json runs/statistics.json
+python3 -m analysis.summarize_batch runs/batch.csv --json runs/statistics.json
 ```
 
 El resumen usa la biblioteca estándar, cuenta cada corrida una vez por su último paso e informa resultados observados, casos sin resolver o incompletos, frecuencias con intervalos de Wilson y tiempos de fijación de las corridas resueltas. La sección separada `definitive_outcomes` también clasifica los estados de dos especies por las reglas de dominancia. Detecta parámetros mezclados. Mantiene los casos con tres especies en el denominador como sin resolver. Repetir una semilla con los mismos parámetros repite la misma realización.
@@ -211,7 +224,7 @@ El análisis opcional necesita Python 3.12+ y estas dependencias:
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements-analysis.txt
-.venv/bin/python analyze_run.py runs/ID-DE-CORRIDA-populations.csv --output runs/analysis/curve-analysis
+.venv/bin/python -m analysis.analyze_run runs/ID-DE-CORRIDA-populations.csv --output runs/analysis/curve-analysis
 ```
 
 Compara tres ajustes por mínimos cuadrados no lineales, con límites y varios puntos iniciales, para cada curva decreciente y el total:
@@ -224,7 +237,7 @@ Genera **`curves-and-fits.png`**, un **PDF** vectorial, **`fits.csv`**, **`predi
 
 Los ajustes describen el intervalo observado. La correlación temporal de los residuos hace que AICc sea una comparación descriptiva, no una prueba de verosimilitud calibrada. Un R² alto no identifica el mecanismo ni un ganador futuro.
 
-Para conversión, ejecuta `.venv/bin/python analyze_oscillations.py runs/ID-DE-CORRIDA-populations.csv`. Archiva la instantánea y calcula periodos dominantes, fases, amplitud, diversidad y tasas de conversión en `runs/analysis/`. `compare_oscillations.py` compara dos informes sobre la misma ventana temporal.
+Para conversión, ejecuta `.venv/bin/python -m analysis.analyze_oscillations runs/ID-DE-CORRIDA-populations.csv`. Archiva la instantánea y calcula periodos dominantes, fases, amplitud, diversidad y tasas de conversión en `runs/analysis/`. `analysis/compare_oscillations.py` compara dos informes sobre la misma ventana temporal.
 
 **Verificación**
 
