@@ -1,0 +1,488 @@
+; Open rock-paper-scissors.nlogox in NetLogo 7.0.4.
+; The interface widgets supply the input parameters.
+
+breed [rocks rock]
+breed [papers paper]
+breed [scissors a-scissors]
+
+globals [
+  rock-count paper-count scissors-count total-population living-species
+  step-deaths total-deaths step-encounters total-encounters
+  rock-extinction-step paper-extinction-step scissors-extinction-step
+  actual-seed initial-counts step-limit record-history?
+  population-history last-log-step finished? run-status
+  run-id run-started-at run-export-prefix initial-config
+  actual-layout kill-used? step-conversions total-conversions
+]
+
+; Initialize the interactive view when the model opens.
+to startup
+  setup
+end
+
+to setup
+  validate-parameters
+  clear-all
+  set run-started-at date-and-time
+  set run-id format-run-timestamp run-started-at
+  set run-export-prefix ""
+  set actual-seed seed
+  set initial-counts (list initial-rocks initial-papers initial-scissors)
+  set step-limit max-steps
+  set record-history? save-history?
+  set actual-layout initial-layout
+  set kill-used? kill-?
+  random-seed actual-seed
+  resize-world 0 (world-side - 1) 0 (world-side - 1)
+  set-patch-size (750 / world-side)
+  ask patches [set pcolor black]
+  set-default-shape rocks "circle"
+  set-default-shape papers "square"
+  set-default-shape scissors "x"
+  create-rocks initial-rocks [
+    set color orange
+  ]
+  create-papers initial-papers [
+    set color sky
+  ]
+  create-scissors initial-scissors [
+    set color magenta
+  ]
+  ifelse actual-layout = "random" [
+    place-randomly
+  ] [
+    place-formation rocks "upper-left"
+    place-formation scissors "upper-right"
+    place-formation papers "lower-center"
+  ]
+  ask turtles [set size 1.4]
+  set population-history []
+  set rock-extinction-step -1
+  set paper-extinction-step -1
+  set scissors-extinction-step -1
+  set last-log-step -1
+  set finished? false
+  set run-status "running"
+  update-counts
+  capture-initial-config
+  reset-ticks
+  update-extinction-steps
+  if show-log? [
+    output-print (word "Run: " run-id)
+    output-print (word "Seed: " actual-seed " | World: " world-width " x " world-height)
+    output-print "step,rock,paper,scissors,total,living_species,step_deaths,total_deaths,step_encounters,total_encounters,step_conversions,total_conversions"
+  ]
+  record-step
+  check-finish
+end
+
+to go
+  if finished? [stop]
+  set step-deaths 0
+  set step-encounters 0
+  set step-conversions 0
+
+  ; ALL agents move before any encounters are resolved.
+  ; Each chooses one of its eight neighboring patches uniformly.
+  ask turtles [move-to one-of neighbors]
+  resolve-encounters
+
+  set total-deaths total-deaths + step-deaths
+  set total-encounters total-encounters + step-encounters
+  set total-conversions total-conversions + step-conversions
+  update-counts
+  tick
+  update-extinction-steps
+  record-step
+  check-finish
+end
+
+to resolve-encounters
+  ; Disjoint random pairs: each agent participates at most once per step,
+  ; including ties. An unpaired agent does not fight.
+  ask (patch-set [patch-here] of turtles) with [count turtles-here > 1] [
+    let waiting shuffle sort turtles-here
+    while [length waiting >= 2] [
+      let a first waiting
+      let b item 1 waiting
+      set waiting sublist waiting 2 (length waiting)
+      set step-encounters step-encounters + 1
+      if [breed] of a != [breed] of b [
+        let victor a
+        let defeated b
+        if not beats? a b [set victor b set defeated a]
+        ifelse kill-used? [
+          set step-deaths step-deaths + 1
+          ask defeated [die]
+        ] [
+          set step-conversions step-conversions + 1
+          let winning-breed [breed] of victor
+          ask defeated [
+            set breed winning-breed
+            if breed = rocks [set shape "circle" set color orange]
+            if breed = papers [set shape "square" set color sky]
+            if breed = scissors [set shape "x" set color magenta]
+          ]
+        ]
+      ]
+    ]
+  ]
+end
+
+to-report beats? [a b]
+  report (([breed] of a = rocks and [breed] of b = scissors) or
+          ([breed] of a = scissors and [breed] of b = papers) or
+          ([breed] of a = papers and [breed] of b = rocks))
+end
+
+to update-counts
+  set rock-count count rocks
+  set paper-count count papers
+  set scissors-count count scissors
+  set total-population rock-count + paper-count + scissors-count
+  set living-species length filter [n -> n > 0] (list rock-count paper-count scissors-count)
+end
+
+to update-extinction-steps
+  if rock-count = 0 and rock-extinction-step = -1 [set rock-extinction-step ticks]
+  if paper-count = 0 and paper-extinction-step = -1 [set paper-extinction-step ticks]
+  if scissors-count = 0 and scissors-extinction-step = -1 [set scissors-extinction-step ticks]
+end
+
+to record-step
+  if record-history? [set population-history lput population-row population-history]
+  if show-log? and ticks mod log-every = 0 [print-population-row]
+end
+
+to print-population-row
+  output-print csv:to-row population-row
+  set last-log-step ticks
+end
+
+to-report population-row
+  report (list ticks rock-count paper-count scissors-count total-population living-species
+    step-deaths total-deaths step-encounters total-encounters step-conversions total-conversions)
+end
+
+to check-finish
+  if living-species <= 1 or ticks >= step-limit [
+    set finished? true
+    ifelse living-species = 1
+      [set run-status "fixation"]
+      [set run-status "step-limit"]
+    if show-log? [
+      if last-log-step != ticks [print-population-row]
+      print-summary
+    ]
+  ]
+end
+
+to-report winner
+  if living-species != 1 [report "unresolved"]
+  if rock-count > 0 [report "rock"]
+  if paper-count > 0 [report "paper"]
+  report "scissors"
+end
+
+to-report definitive-winner
+  if living-species = 1 [report winner]
+  if living-species = 2 [
+    if rock-count = 0 [report "scissors"]
+    if paper-count = 0 [report "rock"]
+    if scissors-count = 0 [report "paper"]
+  ]
+  report "unresolved"
+end
+
+to-report first-loss-step
+  if member? 0 initial-counts [report -1]
+  let observed filter [value -> value >= 0] (list rock-extinction-step paper-extinction-step scissors-extinction-step)
+  if empty? observed [report -1]
+  report min observed
+end
+
+to-report first-loser
+  if member? 0 initial-counts [report "not-applicable"]
+  let first-step first-loss-step
+  if first-step < 0 [report "unresolved"]
+  if rock-extinction-step = first-step [report "rock"]
+  if paper-extinction-step = first-step [report "paper"]
+  report "scissors"
+end
+
+to-report outcome-basis
+  if living-species = 1 [report "observed-fixation"]
+  if living-species = 2 [report "inferred-two-species"]
+  report "unresolved-three-species"
+end
+
+to-report predicted-final-survivors
+  let victor definitive-winner
+  if victor = "unresolved" [report -1]
+  if not kill-used? [report sum initial-counts]
+  if victor = "rock" [report rock-count]
+  if victor = "paper" [report paper-count]
+  report scissors-count
+end
+
+to go-for-outcome
+  ; Batch-only early stopping: the remaining predator can no longer lose.
+  go
+  if living-species = 2 and not finished? [
+    set finished? true
+    set run-status "winner-inferred"
+  ]
+end
+
+to go-for-horizon
+  ; Conversion batches retain the full requested window, even after fixation.
+  if ticks >= step-limit [stop]
+  set finished? false
+  go
+  if ticks < step-limit [
+    set finished? false
+    set run-status (ifelse-value (living-species = 1) ["running-after-fixation"] ["running"])
+  ]
+end
+
+to print-summary
+  output-print "--- SUMMARY ---"
+  output-print (word "Run: " run-id)
+  output-print (word "First loser: " first-loser " | Definitive winner: " definitive-winner " | Basis: " outcome-basis)
+  output-print (word "Status: " run-status " | Outcome: " winner " | Steps: " ticks)
+  output-print (word "Survivors: rock=" rock-count ", paper=" paper-count
+    ", scissors=" scissors-count " | Total=" total-population)
+  output-print (word "Layout: " actual-layout " | Interaction: " (ifelse-value kill-used? ["kill"] ["convert"]) " | Conversions: " total-conversions)
+  output-print (word "Deaths: " total-deaths " | Encounters (including ties): " total-encounters)
+  output-print (word "Extinction step: rock=" rock-extinction-step ", paper=" paper-extinction-step
+    ", scissors=" scissors-extinction-step " (-1 = not extinct)")
+  output-print (word "Seed: " actual-seed " | Step limit: " step-limit)
+end
+
+to save-run
+  ; Save in the runs folder with the setup timestamp; no filename dialog.
+  if run-export-prefix = "" [
+    set run-export-prefix available-export-prefix "runs"
+  ]
+  export-results run-export-prefix
+  output-print (word "Saved in runs/: " run-export-prefix
+    "-populations.csv | " run-export-prefix "-summary.csv | "
+    run-export-prefix "-config.csv")
+end
+
+to choose-export
+  ; Preserve the old procedure name for existing command-center calls.
+  save-run
+end
+
+to-report available-export-prefix [directory]
+  let base-name (word directory "/" run-id)
+  let candidate base-name
+  let suffix 0
+  while [(file-exists? (word candidate "-populations.csv")) or
+         (file-exists? (word candidate "-summary.csv")) or
+         (file-exists? (word candidate "-config.csv"))] [
+    set suffix suffix + 1
+    set candidate (word base-name "_" suffix)
+  ]
+  report candidate
+end
+
+to export-results [prefix]
+  if not record-history? [
+    error "Enable save-history? and run setup before exporting the trajectory."
+  ]
+  let header (list "step" "rock" "paper" "scissors" "total" "living_species"
+    "step_deaths" "total_deaths" "step_encounters" "total_encounters" "step_conversions" "total_conversions")
+  csv:to-file (word prefix "-populations.csv") (fput header population-history)
+  csv:to-file (word prefix "-summary.csv") (list
+    (list "seed" "width" "height" "initial_rocks" "initial_papers"
+      "initial_scissors" "step_limit" "steps" "status" "winner" "rock"
+      "paper" "scissors" "total" "deaths" "encounters" "rock_extinction_step"
+      "paper_extinction_step" "scissors_extinction_step" "run_id" "started_at_local" "conversions" "layout" "interaction_mode" "first_loser" "first_loss_step" "definitive_winner" "outcome_basis" "predicted_final_survivors")
+    (list actual-seed world-width world-height (item 0 initial-counts)
+      (item 1 initial-counts) (item 2 initial-counts) step-limit ticks
+      run-status winner rock-count paper-count scissors-count total-population total-deaths
+      total-encounters rock-extinction-step paper-extinction-step scissors-extinction-step run-id run-started-at total-conversions actual-layout (ifelse-value kill-used? ["kill"] ["convert"]) first-loser first-loss-step definitive-winner outcome-basis predicted-final-survivors))
+  csv:to-file (word prefix "-config.csv") initial-config
+end
+
+; NetLogo supplies a fixed English date format, e.g.
+; "08:20:57.116 PM 06-Dec-2026". Emit a portable, sortable local timestamp.
+to-report format-run-timestamp [date-text]
+  let months ["Jan" "Feb" "Mar" "Apr" "May" "Jun" "Jul" "Aug" "Sep" "Oct" "Nov" "Dec"]
+  let month-index position (substring date-text 19 22) months
+  if month-index = false [error "Unexpected NetLogo date-and-time format."]
+  let hour (read-from-string (substring date-text 0 2)) mod 12
+  if substring date-text 13 15 = "PM" [set hour hour + 12]
+  report (word (substring date-text 23 27) "-" (two-digits (month-index + 1)) "-"
+    (substring date-text 16 18) "_" (two-digits hour) "-"
+    (substring date-text 3 5) "-" (substring date-text 6 8) "-" (substring date-text 9 12))
+end
+
+to-report two-digits [number]
+  report word (ifelse-value (number < 10) ["0"] [""]) number
+end
+
+to capture-initial-config
+  ; Freeze settings at setup; later slider edits cannot rewrite history.
+  ; Metadata collection must not consume the simulation's random stream.
+  with-local-randomness [
+    set initial-config (list
+      (list "parameter" "value")
+      (list "schema_version" 3)
+      (list "run_id" run-id)
+      (list "started_at_local" run-started-at)
+      (list "timestamp_basis" "NetLogo system local time")
+      (list "netlogo_version" netlogo-version)
+      (list "seed" actual-seed)
+      (list "initial_rocks" (item 0 initial-counts))
+      (list "initial_papers" (item 1 initial-counts))
+      (list "initial_scissors" (item 2 initial-counts))
+      (list "initial_total_agents" total-population)
+      (list "initial_rock_occupied_patches" (count patches with [any? rocks-here]))
+      (list "initial_paper_occupied_patches" (count patches with [any? papers-here]))
+      (list "initial_scissors_occupied_patches" (count patches with [any? scissors-here]))
+      (list "initial_empty_patches" (count patches with [not any? turtles-here]))
+      (list "world_width" world-width)
+      (list "world_height" world-height)
+      (list "world_patch_count" (count patches))
+      (list "initial_agents_per_patch" (total-population / count patches))
+      (list "automatic_world_size" auto-world-size?)
+      (list "wrap_x" (is-patch? (patch (max-pxcor + 1) min-pycor)))
+      (list "wrap_y" (is-patch? (patch min-pxcor (max-pycor + 1))))
+      (list "step_limit" step-limit)
+      (list "save_history" record-history?)
+      (list "initial_log_every" log-every)
+      (list "layout" actual-layout)
+      (list "kill_mode" kill-used?)
+      (list "interaction_mode" (ifelse-value kill-used? ["kill"] ["convert"]))
+      (list "layout_radius_fraction" (ifelse-value (actual-layout = "interior-Y") [0.28] ["not-applicable"]))
+      (list "rock_formation_x_y_width_height" (ifelse-value (actual-layout = "interior-Y") [(word "" (formation-bounds (item 0 initial-counts) "upper-left"))] ["not-applicable"]))
+      (list "scissors_formation_x_y_width_height" (ifelse-value (actual-layout = "interior-Y") [(word "" (formation-bounds (item 2 initial-counts) "upper-right"))] ["not-applicable"]))
+      (list "paper_formation_x_y_width_height" (ifelse-value (actual-layout = "interior-Y") [(word "" (formation-bounds (item 1 initial-counts) "lower-center"))] ["not-applicable"]))
+      (list "movement" "uniform choice among 8 neighboring patches; all move before encounters")
+      (list "encounters" "random disjoint pairs per destination patch; at most one per agent per step")
+      (list "interaction_rule" (ifelse-value kill-used? ["loser dies; ties survive"] ["loser adopts winning species; ties unchanged; total population conserved"]))
+      (list "rock_shape" "circle")
+      (list "paper_shape" "square")
+      (list "scissors_shape" "x")
+      (list "agent_size_patches" 1.4)
+      (list "view_side_pixels" 750))
+  ]
+end
+
+; Ten columns and enough rows for the selected population. With the default
+; 200 agents this is a filled 10 x 20 rectangle, one agent per patch.
+to-report formation-bounds [population anchor]
+  if population = 0 [report []]
+  let columns min (list 10 population)
+  let rows ceiling (population / columns)
+  ; Three centers on a common circle, 120 degrees apart. A radius of
+  ; 28% of the side keeps the default groups inside the periodic seams.
+  let midpoint (world-side - 1) / 2
+  let radius 0.28 * world-side
+  let center-x midpoint
+  let center-y midpoint - radius
+  if anchor = "upper-left" [
+    set center-x midpoint - (sqrt 3 / 2) * radius
+    set center-y midpoint + radius / 2
+  ]
+  if anchor = "upper-right" [
+    set center-x midpoint + (sqrt 3 / 2) * radius
+    set center-y midpoint + radius / 2
+  ]
+  report (list (round (center-x - (columns - 1) / 2))
+               (round (center-y - (rows - 1) / 2)) columns rows)
+end
+
+to place-randomly
+  ; Uniform sampling without replacement: one agent per initial patch.
+  let sites shuffle (sort (n-of (count turtles) patches))
+  (foreach (sort turtles) sites [[agent site] ->
+    ask agent [move-to site]
+  ])
+end
+
+to place-formation [members anchor]
+  if any? members [
+    let bounds formation-bounds (count members) anchor
+    let columns item 2 bounds
+    let offset 0
+    foreach sort members [agent ->
+      ask agent [
+        setxy ((item 0 bounds) + (offset mod columns))
+              ((item 1 bounds) + floor (offset / columns))
+      ]
+      set offset offset + 1
+    ]
+  ]
+end
+
+to-report boxes-overlap? [a b]
+  report ((item 0 a) < ((item 0 b) + (item 2 b)) and
+          ((item 0 a) + (item 2 a)) > (item 0 b) and
+          (item 1 a) < ((item 1 b) + (item 3 b)) and
+          ((item 1 a) + (item 3 a)) > (item 1 b))
+end
+
+to-report initial-layout-valid?
+  if initial-layout = "random" [
+    report initial-rocks + initial-papers + initial-scissors <= world-side * world-side
+  ]
+  let boxes filter [box -> not empty? box] (list
+    (formation-bounds initial-rocks "upper-left")
+    (formation-bounds initial-scissors "upper-right")
+    (formation-bounds initial-papers "lower-center"))
+  ; Keep at least one completely empty border patch on every side.
+  if not empty? filter [box ->
+    (item 0 box) < 1 or (item 1 box) < 1 or
+    ((item 0 box) + (item 2 box)) >= world-side or
+    ((item 1 box) + (item 3 box)) >= world-side
+  ] boxes [report false]
+  while [length boxes > 1] [
+    let first-box first boxes
+    set boxes but-first boxes
+    if not empty? filter [box -> boxes-overlap? first-box box] boxes [report false]
+  ]
+  report true
+end
+
+to validate-initial-layout
+  if not initial-layout-valid? [
+    error "The selected layout needs more space. Increase world-side or reduce initial populations."
+  ]
+end
+
+to validate-parameters
+  if not member? initial-layout ["interior-Y" "random"] [
+    error "initial-layout must be interior-Y or random."
+  ]
+  if not is-boolean? kill-? [error "kill-? must be true or false."]
+  foreach (list initial-rocks initial-papers initial-scissors) [n ->
+    if n < 0 or n != floor n [error "Initial populations must be nonnegative integers."]
+  ]
+  if initial-rocks + initial-papers + initial-scissors = 0 [
+    error "At least one agent must be present initially."
+  ]
+  ; Keep overall initial occupancy near 6%, with room for the formations.
+  if auto-world-size? [
+    let populations (list initial-rocks initial-papers initial-scissors)
+    set world-side max (list 30 (ceiling sqrt ((sum populations) / 0.06)))
+    ; Check geometry before creating patches; enlarge only when needed.
+    while [not initial-layout-valid?] [set world-side world-side + 1]
+  ]
+  if world-side < 3 or world-side != floor world-side [
+    error "world-side must be an integer greater than or equal to 3."
+  ]
+  if max-steps < 0 or max-steps != floor max-steps [
+    error "max-steps must be a nonnegative integer."
+  ]
+  if log-every < 1 or log-every != floor log-every [
+    error "log-every must be a positive integer."
+  ]
+  if seed != floor seed or seed < -2147483648 or seed > 2147483647 [
+    error "seed must be an integer between -2147483648 and 2147483647."
+  ]
+  validate-initial-layout
+end

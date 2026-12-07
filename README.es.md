@@ -1,0 +1,168 @@
+# Piedra, papel o tijera — NetLogo
+
+[English — versión principal](README.md)
+
+Modelo reproducible de poblaciones en 2D para **NetLogo 7.0.4**, con dos distribuciones iniciales y dos reglas de interacción. Inicia con 200 agentes por especie en un universo periódico de 100 × 100 parches. La interfaz y el código están en inglés; Info también contiene instrucciones en español.
+
+Crea la carpeta `runs` junto al modelo si falta (`mkdir -p runs`). Toda la carpeta queda excluida por `.gitignore`.
+
+Abre **`rock-paper-scissors.nlogox`**, conservando `rock-paper-scissors.nls` al lado. Solo necesita la extensión CSV incluida en NetLogo. Python es opcional, para el análisis externo.
+
+1. Elige **`initial-layout`** y **`kill-?`**.
+2. Pulsa **Setup**, después **Run / pause**. **Step** avanza un paso.
+3. Revisa las gráficas, contadores y registro.
+4. Pulsa **Save run CSV** para guardar trayectoria, resumen y configuración en `runs/`, con el timestamp de inicio. No pide nombre ni carpeta.
+
+**Distribuciones iniciales**
+
+| `initial-layout` | Distribución |
+| --- | --- |
+| `interior-Y` | Rectángulos llenos: piedra arriba a la izquierda, tijera arriba a la derecha y papel abajo |
+| `random` | Distribución uniforme al azar por todo el universo, sin reemplazo: un agente por parche inicial |
+
+La Y inicial usa rectángulos de 10 columnas × 20 filas. En el universo de 100 × 100, piedra ocupa x=21–30, y=54–73; tijera x=69–78, y=54–73; papel x=45–54, y=12–31. Los centros están separados unos 120° en un círculo cuyo radio es el 28 % del lado, a unos 48 parches entre sí contando las distancias periódicas. Con otras poblaciones se conservan diez columnas y se agregan filas; la última puede quedar incompleta. Setup rechaza superposiciones o formaciones de Y que alcancen los bordes.
+
+Piedra es un **círculo naranja**, papel un **cuadrado azul** y tijera una **X rosa**. El tamaño dibujado no cambia los encuentros. Los agentes son turtles; los parches son celdas espaciales. Inicialmente, 200 agentes por especie ocupan 200 parches distintos por especie dentro de un universo de 10,000 parches.
+
+**Interacciones y tiempo**
+
+En cada paso todos se mueven primero a uno de los ocho vecinos con igual probabilidad. Una diagonal cuenta como un paso. Ambos ejes conectan sus bordes. Solo cuenta como contacto terminar en el mismo parche; cruzarse o intercambiar posiciones no cuenta.
+
+Los agentes de cada parche se mezclan al azar y forman parejas sin reutilizarse. Cada agente participa como máximo una vez por paso; si sobra uno, no combate. Piedra vence a tijera, tijera a papel y papel a piedra. Entre iguales hay empate.
+
+| `kill-?` al iniciar | Encuentro decisivo | Población total |
+| --- | --- | --- |
+| activado, predeterminado | El perdedor muere | Disminuye |
+| desactivado | El perdedor adopta la especie, color y forma del ganador | Conserva el total inicial: 3n si las tres poblaciones iniciales son iguales |
+
+No hay nacimientos, mutaciones ni muertes espontáneas. La conversión permite fluctuaciones u oscilaciones; que aparezcan depende del experimento. La corrida termina al quedar una especie (**fixation**) o llegar al límite (**step-limit**, resultado **unresolved**). No pueden extinguirse todos. Paso de extinción `-1` significa que todavía no se observó; una especie ausente desde el inicio tiene paso `0`.
+
+**Controles y reproducibilidad**
+
+| Control | Valor inicial | Significado |
+| --- | ---: | --- |
+| `initial-rocks`, `initial-papers`, `initial-scissors` | 200 cada uno | Enteros no negativos; al menos un agente en total |
+| `initial-layout` | `interior-Y` | Rectángulos o distribución aleatoria |
+| `kill-?` | activado | Muerte al activar; conversión al desactivar |
+| `auto-world-size?` | activado | Ocupación global inicial cercana al 6 %, con espacio para la Y |
+| `world-side` | 100 | Parches por lado; manual si desactivas el ajuste automático |
+| `seed` | editable | Semilla de posiciones aleatorias, movimiento y encuentros |
+| `max-steps` | 20,000 | Límite de pasos |
+| `log-every` | 100 | Intervalo del registro visible; también se imprime el paso final |
+| `show-log?` | activado | Registro visible y resumen final |
+| `save-history?` | activado | Historial de todos los pasos, incluido cero, para exportar |
+
+**Setup fija la distribución, la regla, las cantidades iniciales, la semilla, el límite y la opción de historial de esa corrida.** Después de cambiar `kill-?` o `initial-layout`, pulsa Setup. Puedes modificar el registro visible durante una pausa. La misma semilla y parámetros reproducen la trayectoria en la versión probada. Las posiciones de la Y son fijas; las posiciones aleatorias dependen de la semilla.
+
+El tamaño automático parte de `techo(raíz(total inicial / 0.06))`, con mínimo de 30, y aumenta hasta que la distribución elegida quepa. Con 600 agentes hay 100 × 100 parches. Con 3,000 hay 230 × 230 para la Y y 224 × 224 para la distribución aleatoria. La vista mantiene 750 × 750 píxeles y cada gráfica 850 × 350.
+
+**Guardar datos**
+
+**Save run CSV** guarda directamente en `runs/`. **Archivo → Guardar** guarda el modelo de NetLogo. El timestamp es la hora local de Setup, con formato `AAAA-MM-DD_HH-mm-ss-SSS`. Volver a guardar actualiza los tres archivos; un sufijo numérico evita reutilizar nombres existentes de otra exportación.
+
+| Sufijo | Contenido |
+| --- | --- |
+| `-populations.csv` | Cada paso desde cero: poblaciones, total, muertes, encuentros y conversiones, por paso y acumulados |
+| `-summary.csv` | Último estado observado, extinciones, timestamp, cantidades iniciales, semilla, distribución y regla |
+| `-config.csv` | Configuración inicial congelada: universo y parches, ocupación por especie, densidad, semilla, versión, fronteras, distribución, reglas y formas |
+
+Exporta antes de reiniciar o cerrar: **guardar en disco todavía requiere pulsar Save run CSV**. Si organizas corridas en una carpeta, mueve juntos los tres archivos. Los CSV antiguos siguen siendo legibles. El analizador busca configuración y resumen junto al CSV de poblaciones.
+
+**Muchas corridas**
+
+El lote predeterminado ejecuta **200 corridas con aniquilación**, 200 agentes por especie, distribución aleatoria en un universo periódico de 100 × 100 y una semilla aleatoria distinta por corrida. Cada una se detiene en la **primera extinción**: registra al primer perdedor y deduce el ganador eventual entre las dos especies restantes. El límite de seguridad es de 100,000 pasos; si todavía quedan tres especies, el caso sigue sin resolver.
+
+Después de instalar las dependencias de análisis indicadas abajo, ejecuta:
+
+```sh
+.venv/bin/python run_batch.py --runs 200
+```
+
+Cada ejecución genera una nueva semilla maestra aleatoria y toma semillas de 31 bits sin repetir. La carpeta `runs/batch-*`, nombrada con timestamp, conserva `seeds.csv`, `manifest.json`, una copia del modelo, la tabla de BehaviorSpace, los CSV de población/configuración/resumen de cada corrida, `run-outcomes.csv` y `batch-results.png`/`.pdf`. Las gráficas muestran frecuencias de ganadores y primeros perdedores con intervalos marginales de Wilson al 95 %, tiempos de primera extinción y supervivientes previstos. Todos los datos generados quedan en `runs/`, excluida de Git.
+
+Usa `--master-seed ENTERO` para reproducir la lista de semillas, `--layout interior-Y` para rectángulos o `--runs NÚMERO` para cambiar el tamaño del lote. Para regenerar gráficas sin nuevas simulaciones: `.venv/bin/python run_batch.py --analyze-only runs/batch-TIMESTAMP`. La comparación con 1/3 requiere distribución aleatoria y cantidades iniciales iguales; los ganadores deducidos se distinguen de la fijación observada.
+
+Tools → BehaviorSpace también incluye **`200-first-loss-random-kill`**, que usa `new-seed` antes de cada Setup y la misma detención temprana. Sus CSV individuales se guardan automáticamente en `runs/`; selecciona también una ruta dentro de `runs/` para la tabla. El programa Python garantiza además que no se repitan semillas dentro del lote y conserva su lista y una copia del modelo.
+
+Para **200 corridas de conversión de exactamente 30,000 pasos**, con semillas aleatorias distintas:
+
+```sh
+.venv/bin/python run_batch.py --mode convert --runs 200 --max-steps 30000
+```
+
+Usa 200 agentes por especie, inicio aleatorio y `kill-?` apagado. A diferencia del lote de aniquilación, continúa hasta el horizonte solicitado incluso si ocurre fijación y conserva todos los pasos desde cero. La población sigue en 600. El equivalente en BehaviorSpace es `200-horizon-random-convert`. Su procedimiento `go-for-horizon` solo cambia la detención del lote; Run interactivo sigue parando en la fijación.
+
+Cada carpeta `runs/batch-convert-*` incluye los 600 CSV individuales y el análisis automático: `analysis/run-metrics.csv`, `species-metrics.csv`, `time-block-metrics.csv`, 200 informes JSON, `ensemble-dynamics.csv`, `batch-results.png`/`.pdf` y diagnósticos de frecuencia y fase. Los espectros usan la coexistencia; las colas posteriores a la extinción quedan fuera de la estimación de frecuencias. Los bloques de igual duración muestran cambios temporales. Los tiempos de primera extinción quedan censurados al llegar al horizonte. Los máximos espectrales y ajustes armónicos son descriptivos; se informa la cantidad de ciclos y la calidad del ajuste. Para repetir el análisis: `run_batch.py --analyze-only CARPETA` o `analyze_conversion_batch.py CARPETA`.
+
+Para comparar **mesetas y formas de caída con aniquilación**, ejecuta otro lote con `--layout interior-Y` y después:
+
+```sh
+.venv/bin/python compare_decay_batches.py runs/LOTE-ALEATORIO runs/LOTE-RECTANGULOS \
+  --output runs/analysis/elimination-layout-comparison
+```
+
+La comparación registra primera muerte, tiempos para perder 1 %, 10 %, 50 % y 90 % de la población, anchuras del descenso e intervalos bootstrap entre semillas. Grafica el tiempo absoluto, la alineación al perder el 10 % y una escala temporal adicional basada en la duración entre perder el 10 % y el 50 %. Solo utiliza ventanas observadas en todas las corridas. Los ajustes exponencial, hiperbólico y logístico decreciente usan la misma malla en todas las curvas; las puntuaciones son descriptivas porque los residuos están correlacionados. Las gráficas por especie permiten revisar diferencias entre los brazos fijos de la Y.
+
+Tools → BehaviorSpace incluye `100-runs` (Y + muerte), `100-runs-random-kill`, `100-runs-clusters-convert` y `100-runs-random-convert`. Cada uno usa semillas del 1 al 100, 200 agentes por especie, tamaño automático y límite de 20,000 pasos. `100-trajectories` registra cada paso del caso Y + muerte; puedes editarlo para otras combinaciones. `smoke-test` y `smoke-test-random-convert` son pruebas cortas.
+
+BehaviorSpace exporta su propio CSV con timestamps, dimensiones reales y conversiones. Desactiva el registro visible y la copia del historial para ahorrar recursos. Ejecuta una configuración por lote para comparar claramente:
+
+```sh
+mkdir -p runs
+/opt/netlogo/lib/runtime/bin/java -Xmx1024m -XX:ActiveProcessorCount=2 \
+  -Djava.awt.headless=true -Dnetlogo.extensions.dir=/opt/netlogo/extensions \
+  --class-path '/opt/netlogo/lib/app/*' org.nlogo.headless.Main \
+  --model "$PWD/rock-paper-scissors.nlogox" \
+  --experiment 100-runs-random-convert --threads 1 \
+  --table "$PWD/runs/batch.csv"
+python3 summarize_batch.py runs/batch.csv --json runs/statistics.json
+```
+
+El resumen usa la biblioteca estándar, cuenta cada corrida una vez por su último paso e informa resultados observados, casos sin resolver o incompletos, frecuencias con intervalos de Wilson y tiempos de fijación de las corridas resueltas. La sección separada `definitive_outcomes` también clasifica los estados de dos especies por las reglas de dominancia. Detecta parámetros mezclados. Mantiene los casos con tres especies en el denominador como sin resolver. Repetir una semilla con los mismos parámetros repite la misma realización.
+
+**Resultados de análisis — Pendiente de publicar**
+
+Aquí publicaremos los análisis y las figuras científicas que seleccionemos después de revisarlos. Los datos de las corridas, las carpetas de resultados y las bitácoras locales quedan excluidos de este primer envío. Los scripts siguientes permiten generar resultados con tus propias corridas.
+
+**Ajustes de curvas y gráficas científicas**
+
+El análisis opcional necesita Python 3.12+ y estas dependencias:
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-analysis.txt
+.venv/bin/python analyze_run.py runs/ID-DE-CORRIDA-populations.csv --output runs/analysis/curve-analysis
+```
+
+Compara tres ajustes por mínimos cuadrados no lineales, con límites y varios puntos iniciales, para cada curva decreciente y el total:
+
+- Exponencial: `c + a exp(-k t)`.
+- Hiperbólico: `c + a / (1 + k t)`.
+- Logístico decreciente: `c + a / (1 + exp(k (t - t0)))`.
+
+Genera **`curves-and-fits.png`**, un **PDF** vectorial, **`fits.csv`**, **`predictions.csv`** y **`fit-summary.json`**: parámetros, RMSE, R², AICc descriptivo, autocorrelación de residuos, límites del optimizador y versiones del software. La figura muestra observaciones, ajustes y residuos. Las series constantes, de conversión o no monótonas se grafican sin imponer una curva decreciente.
+
+Los ajustes describen el intervalo observado. La correlación temporal de los residuos hace que AICc sea una comparación descriptiva, no una prueba de verosimilitud calibrada. Un R² alto no identifica el mecanismo ni un ganador futuro.
+
+Para conversión, ejecuta `.venv/bin/python analyze_oscillations.py runs/ID-DE-CORRIDA-populations.csv`. Archiva la instantánea y calcula periodos dominantes, fases, amplitud, diversidad y tasas de conversión en `runs/analysis/`. `compare_oscillations.py` compara dos informes sobre la misma ventana temporal.
+
+**Verificación**
+
+Las pruebas utilizan el motor y el Java incluidos en NetLogo:
+
+```sh
+/opt/netlogo/lib/runtime/bin/java -Xmx512m -XX:ActiveProcessorCount=2 \
+  -Djava.awt.headless=true -Dnetlogo.extensions.dir=/opt/netlogo/extensions \
+  --class-path '/opt/netlogo/lib/app/*' \
+  tests/VerifyModel.java "$PWD/rock-paper-scissors.nlogox"
+```
+
+Repite el comando con `tests/VerifyVariants.java` y `tests/VerifyExports.java` para las variantes y las exportaciones. Ejecuta `.venv/bin/python -m unittest discover -s tests -p 'test_*.py'` para tablas, interfaz y ajustes sintéticos. Se comprueban reglas, conservación del total con conversión, distribuciones, reproducibilidad, separación periódica, formas tras conversión, configuración congelada, historial, timestamps, CSV, detención y recuperación de una curva logística conocida.
+
+`tests/VerifyHorizon.java` comprueba que el horizonte fijo reproduce la dinámica ordinaria antes de la fijación, conserva la cola absorbente y los tiempos de extinción, y termina en el paso solicitado. Las pruebas del análisis por lotes rechazan historiales incompletos, pérdida poblacional, contadores inconsistentes y reapariciones espontáneas; también comprueban umbrales de la meseta y la comparación bootstrap.
+
+Adapta `/opt/netlogo` para otra instalación. La [guía oficial de BehaviorSpace](https://docs.netlogo.org/behaviorspace) explica los experimentos y las opciones de terminal.
+
+**Flujo de desarrollo**
+
+Los cambios se trabajan en ramas `feature/<nombre>` y llegan a `main` mediante pull requests. Consulta [CONTRIBUTING.md](CONTRIBUTING.md) para el flujo y los comandos de validación.
