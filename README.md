@@ -4,6 +4,34 @@
 
 A reproducible 2D population model for **NetLogo 7.0.4**, with two initial layouts and two interaction rules. Defaults: 200 agents per species in a periodic 100 × 100 world. The interface and code are in English; the Info tab also contains Spanish instructions.
 
+**Why build this in NetLogo?**
+
+This is a teaching model for exploring how a familiar game with a few local rules can produce collective population dynamics. NetLogo lets us follow individual agents, inspect their encounters and see the resulting population curves in the same experiment. This connects the microscopic rules to macroscopic patterns, the central idea of [agent-based modeling](https://www.netlogo.org/about/).
+
+The aim is to ask reproducible questions: how does initial separation affect the onset of encounters? What changes when a loser disappears or changes species? How do coexistence, extinction, oscillation periods, amplitudes and phase offsets vary across seeds, densities and observation windows? The saved trajectories and initial settings support that analysis.
+
+**Rock, paper, scissors: the rules**
+
+In the classic two-player game, both players choose a gesture simultaneously:
+
+- **Rock crushes scissors.**
+- **Scissors cut paper.**
+- **Paper covers rock.**
+
+Equal gestures tie. Each gesture beats one option and loses to another, forming a cycle. The arrows point **from winner to loser**:
+
+```mermaid
+flowchart LR
+    rock["Rock"] -->|crushes| scissors["Scissors"]
+    scissors -->|cut| paper["Paper"]
+    paper -->|covers| rock
+    style rock fill:#fed7aa,stroke:#c2410c,color:#111827,stroke-width:2px
+    style paper fill:#bae6fd,stroke:#0284c7,color:#111827,stroke-width:2px
+    style scissors fill:#fbcfe8,stroke:#be185d,color:#111827,stroke-width:2px
+```
+
+In this model, an agent's current species is its choice in each paired encounter. Equal species stay unchanged. With different species, `kill-?` selects whether the loser dies or adopts the winner's species.
+
 Both recordings use 200 agents per species, rectangular Y clusters, seed 42 and a periodic 100 × 100 world. Native NetLogo world frames are shown beside population curves from the same run. Playback is accelerated.
 
 **Elimination — `kill-?` on**
@@ -44,7 +72,7 @@ Rock is an orange **circle**, paper a blue **square**, and scissors a pink **X**
 
 At each tick all agents first choose one of eight neighboring patches uniformly. A diagonal is one lattice step. Both axes wrap. Only sharing a destination patch counts as contact; crossing paths or exchanging patches does not count.
 
-Each occupied patch shuffles its agents into disjoint pairs. Each agent participates at most once per tick; an unpaired agent does not fight. Rock beats scissors, scissors beat paper, and paper beats rock. Equal species tie.
+Each occupied patch shuffles its agents into disjoint pairs. Each agent participates at most once per tick; an unpaired agent does not fight. Each pair follows the dominance cycle above; equal species tie.
 
 | `kill-?` at Setup | Decisive encounter | Total population |
 | --- | --- | --- |
@@ -52,6 +80,42 @@ Each occupied patch shuffles its agents into disjoint pairs. Each agent particip
 | off | The loser adopts the winning species, color and shape | Stays equal to the initial total: 3n for equal initial populations |
 
 There are no births, mutations or spontaneous deaths. Conversion can produce fluctuations or oscillations; their appearance is an experimental outcome. A run stops when one species remains (**fixation**) or reaches the step limit (**step-limit**, with an **unresolved** winner). Complete extinction is impossible. An extinction step of `-1` means extinction has not been observed; an initially absent species has extinction step `0`.
+
+**Connection to Lotka–Volterra predator–prey models**
+
+Both approaches study how interactions change population abundances and can produce fluctuations with phase differences. The [classic two-species Lotka–Volterra model](https://cmp.phys.ufl.edu/PHZ4710/files/unit5/Lotka-Volterra.html) couples prey growth and consumption with predator growth through feeding and predator mortality. Here, each of three species both defeats one rival and loses to another.
+
+| Aspect | Classic predator–prey Lotka–Volterra | This simulation |
+| --- | --- | --- |
+| Interaction structure | One prey species and one predator species | Three species in a cyclic dominance relationship |
+| Representation | Deterministic, continuous population equations with well-mixed interactions | Finite agents, random movement, local pairings and discrete steps |
+| Population changes | Prey reproduction, predation, predator reproduction and natural predator mortality | Encounter-driven elimination or conversion; no intrinsic births or spontaneous deaths |
+| Total population | Generally changes | Decreases with elimination; stays constant with conversion |
+
+The conversion rule has a closer population-level connection to **three-species cyclic Lotka–Volterra competition**, studied for example by [Reichenbach, Mobilia and Frey (2006)](https://arxiv.org/abs/q-bio/0605042). Spatial arrangement and finite-agent randomness remain explicit here. Comparing population curves, diversity, phase relationships and extinction times helps explore the consequences of those assumptions; similar-looking oscillations alone do not establish equivalent dynamics.
+
+<details>
+<summary>Optional: a mean-field connection</summary>
+
+Let $R$, $P$ and $S$ be the rock, paper and scissors populations. If encounters are well mixed and all decisive pair types share an effective rate $k$, the conversion rules suggest:
+
+$$
+\begin{aligned}
+\frac{dR}{dt} &\approx kR(S-P), \\
+\frac{dP}{dt} &\approx kP(R-S), \\
+\frac{dS}{dt} &\approx kS(P-R).
+\end{aligned}
+$$
+
+Gains and losses cancel, giving $d(R+P+S)/dt=0$. Under the corresponding elimination approximation, each decisive encounter removes one agent:
+
+$$
+\frac{d(R+P+S)}{dt} \approx -k(RP+PS+SR).
+$$
+
+These approximations provide a bridge to population equations. The NetLogo simulation resolves local encounters directly, retaining spatial correlations, discrete counts and random fluctuations.
+
+</details>
 
 **Controls and reproducibility**
 
