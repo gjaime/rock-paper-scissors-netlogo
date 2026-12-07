@@ -8,7 +8,7 @@ def snapshot_analysis_code(destination):
     root = Path(__file__).resolve().parents[1]
     destination = Path(destination)
     sources = sorted((root/'analysis').glob('*.py'))
-    sources += [root/'scripts/__init__.py', root/'scripts/run_batch.py', root/'requirements-analysis.txt']
+    sources += sorted((root/'scripts').glob('*.py')) + [root/'requirements-analysis.txt']
     hashes = {}
     for source in sources:
         relative = source.relative_to(root)

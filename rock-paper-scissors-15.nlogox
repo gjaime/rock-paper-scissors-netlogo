@@ -14,7 +14,7 @@ end
     <button x="180" y="10" height="40" disableUntilTicks="true" forever="false" kind="Observer" width="80" display="Step">go</button>
     <slider x="10" step="1" y="170" max="1500" width="250" display="world-side" height="50" min="5" direction="Horizontal" default="295.0" variable="world-side" />
     <input x="10" multiline="false" y="275" height="60" variable="seed" type="number" width="250">42.0</input>
-    <input x="10" multiline="false" y="340" height="60" variable="max-steps" type="number" width="250">30000.0</input>
+    <input x="10" multiline="false" y="340" height="60" variable="max-steps" type="number" width="250">60000.0</input>
     <input x="10" multiline="false" y="405" height="60" variable="log-every" type="number" width="250">100.0</input>
     <switch x="10" y="475" height="40" on="true" variable="show-log?" width="250" display="show-log?" />
     <switch x="10" y="520" height="40" on="true" variable="save-history?" width="250" display="save-history?" />
@@ -65,6 +65,8 @@ between every pair of rectangles, measured through periodic seams too.
 kill-? on: eliminate the loser. Off: convert it, conserving the initial total.
 The population plot legend identifies the species. Every agent moves to one
 of eight neighboring patches uniformly before disjoint encounters are paired.
+
+The default step limit is 60,000.
 
 Save run CSV writes populations, summary and frozen initial settings into
 runs/ beside this model, named with the Setup timestamp and ruleset.

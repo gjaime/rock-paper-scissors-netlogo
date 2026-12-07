@@ -59,6 +59,8 @@ class ExtendedInterfaceTests(unittest.TestCase):
                 self.assertEqual(float(controls['agents-per-species'].get('default')), population)
                 self.assertEqual(float(controls['world-side'].get('default')), side)
                 self.assertEqual(float(controls['min-cluster-gap'].get('default')), 30)
+                maximum = next(w for w in widgets if w.get('variable') == 'max-steps')
+                self.assertEqual(float(maximum.text), 60000)
                 self.assertEqual(widgets.find('view').get('wrappingAllowedX'), 'true')
                 self.assertEqual(widgets.find('view').get('wrappingAllowedY'), 'true')
                 self.assertAlmostEqual(float(widgets.find('view').get('patchSize')) * side, 750)

@@ -6,6 +6,8 @@ Run modules from the repository root after installing `requirements-analysis.txt
 
 | Module | Purpose |
 | --- | --- |
+| `analysis.analyze_extended_batch` | Four-cell batch summaries, extinction ranks, uniform-reference tests and ensemble figures |
+| `analysis.extinction_order` | Extinction ties, censoring, first/second loser frequencies and Holm correction |
 | `analysis.analyze_cyclic_run` | Species-aware validation, plots and outcome summaries for the 5- and 15-species models |
 | `analysis.outcomes` | First extinction, observed fixation and rule-inferred winner from a trajectory |
 | `analysis.summarize_batch` | Summaries of NetLogo BehaviorSpace tables |
@@ -29,7 +31,7 @@ Simulation orchestration belongs to `scripts/`:
 .venv/bin/python -m scripts.run_batch --mode convert --runs 200 --max-steps 30000
 ```
 
-The extended-model CSV format is analyzed with `python -m analysis.analyze_cyclic_run runs/RUN-ID-rps15-populations.csv`. The other analyzers and the current batch runner target the classic three-species model.
+The extended-model CSV format is analyzed with `python -m analysis.analyze_cyclic_run runs/RUN-ID-rps15-populations.csv`. The classic batch runner and the older analyzers target the three-species model. Use `python -m scripts.run_extended_batch --runs 100 --max-steps 60000` for the four extended cells, then `python -m analysis.analyze_extended_batch runs/extended-suite-TIMESTAMP` to regenerate the summary.
 
 Use `--help` with a module to inspect its options. `analysis.outcomes` and `analysis.summarize_batch` use only the Python standard library. Archived analysis-code snapshots preserve the package layout so they can be executed independently.
 
