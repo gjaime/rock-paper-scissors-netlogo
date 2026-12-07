@@ -4,11 +4,21 @@
 
 A reproducible 2D population model for **NetLogo 7.0.4**, with two initial layouts and two interaction rules. Defaults: 200 agents per species in a periodic 100 × 100 world. The interface and code are in English; the Info tab also contains Spanish instructions.
 
-![Recorded NetLogo conversion simulation with synchronized population plots](docs/images/simulation.gif)
+Both recordings use 200 agents per species, rectangular Y clusters, seed 42 and a periodic 100 × 100 world. Native NetLogo world frames are shown beside population curves from the same run. Playback is accelerated.
 
-Demo: 200 agents per species, rectangular Y clusters, `kill-?` off and seed 42. The 4,000-step recording shows native NetLogo world frames alongside synchronized population curves; total population stays at 600. Playback is accelerated, sampling every 25 steps.
+**Elimination — `kill-?` on**
 
-[Still preview](docs/images/simulation.png) · [Recording details and reproduction](docs/images/README.md)
+![Recorded NetLogo elimination simulation: agents disappear and total population falls](docs/images/elimination.gif)
+
+2,000 simulation steps, sampled every 20 steps. Rival encounters eliminate the losing agent, so the total population decreases. [Still preview](docs/images/elimination.png).
+
+**Conversion — `kill-?` off**
+
+![Recorded NetLogo conversion simulation: populations oscillate while the total stays constant](docs/images/simulation.gif)
+
+4,000 simulation steps, sampled every 25 steps. Rival encounters convert the losing agent; species populations fluctuate while the total stays at 600. [Still preview](docs/images/simulation.png).
+
+[Recording details and reproduction](docs/images/README.md)
 
 Create a `runs` folder beside the model if it is missing (`mkdir -p runs`). The whole folder is excluded by `.gitignore`.
 

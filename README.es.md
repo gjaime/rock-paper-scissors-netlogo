@@ -4,11 +4,21 @@
 
 Modelo reproducible de poblaciones en 2D para **NetLogo 7.0.4**, con dos distribuciones iniciales y dos reglas de interacción. Inicia con 200 agentes por especie en un universo periódico de 100 × 100 parches. La interfaz y el código están en inglés; Info también contiene instrucciones en español.
 
-![Corrida real de conversión en NetLogo con curvas de población sincronizadas](docs/images/simulation.gif)
+Ambas grabaciones usan 200 agentes por especie, rectángulos en Y, semilla 42 y un universo periódico de 100 × 100. Muestran el universo nativo de NetLogo junto con curvas de población de la misma corrida. La reproducción está acelerada.
 
-Demostración: 200 agentes por especie, rectángulos en Y, `kill-?` apagado y semilla 42. La grabación de 4,000 pasos muestra el universo nativo de NetLogo y las curvas de población sincronizadas; el total se conserva en 600. La reproducción está acelerada y toma un fotograma cada 25 pasos.
+**Aniquilación — `kill-?` activado**
 
-[Captura estática](docs/images/simulation.png) · [Detalles y reproducción de la grabación](docs/images/README.md)
+![Corrida real con aniquilación: desaparecen agentes y disminuye la población total](docs/images/elimination.gif)
+
+2,000 pasos de simulación, con un fotograma cada 20 pasos. Los encuentros entre rivales eliminan al perdedor y la población total disminuye. [Captura estática](docs/images/elimination.png).
+
+**Conversión — `kill-?` apagado**
+
+![Corrida real con conversión: oscilan las poblaciones y el total permanece constante](docs/images/simulation.gif)
+
+4,000 pasos de simulación, con un fotograma cada 25 pasos. Los encuentros convierten al perdedor; las poblaciones fluctúan mientras el total se conserva en 600. [Captura estática](docs/images/simulation.png).
+
+[Detalles y reproducción de las grabaciones](docs/images/README.md)
 
 Crea la carpeta `runs` junto al modelo si falta (`mkdir -p runs`). Toda la carpeta queda excluida por `.gitignore`.
 
