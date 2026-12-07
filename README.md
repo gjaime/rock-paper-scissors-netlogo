@@ -25,7 +25,7 @@ In the extended models, `agents-per-species` sets the equal starting populations
 
 Setup freezes the seed, populations, rules and layout. **New seed and setup** starts a new seed; **Save run CSV** exports every species, counters and the full initial configuration into `runs/`, using a timestamp plus `rpsls` or `rps15`. The configuration includes the dominance rules, colors, shapes, cluster bounds, density and measured minimum cluster separation. Keep the `models/` folder beside the model files.
 
-With more than three species, **the first extinction does not generally determine the eventual winner**. A definitive winner is inferred only when one remaining species defeats every other survivor; otherwise the outcome remains unresolved. Simultaneous first extinctions are all recorded. Interactive runs stop at fixation or `max-steps` (30,000 by default); `go-for-horizon` continues to the exact limit and `go-for-outcome` can stop once a winner is inferable.
+With more than three species, **the first extinction does not generally determine the eventual winner**. A definitive winner is inferred only when one remaining species defeats every other survivor; otherwise the outcome remains unresolved. Simultaneous first extinctions are all recorded. Interactive runs stop at fixation or `max-steps` (60,000 by default); `go-for-horizon` continues to the exact limit and `go-for-outcome` can stop once a winner is inferable.
 
 The extended exports have their own species-aware analysis command:
 
@@ -34,7 +34,92 @@ The extended exports have their own species-aware analysis command:
   --output runs/analysis/rps15-example
 ```
 
-It validates the trajectory against its frozen configuration and writes population curves, a species-fraction heatmap and a JSON summary with first losses, winner basis and final diversity. The existing `scripts.run_batch` and three-species fitting/oscillation tools below currently target the classic model. New extended batches require their own experiment configuration; opening a variant does not launch a batch.
+It validates the trajectory against its frozen configuration and writes population curves, a species-fraction heatmap and a JSON summary with first losses, winner basis and final diversity. The existing `scripts.run_batch` and three-species fitting/oscillation tools below currently target the classic model.
+
+**Dominance diagrams for the extended variants**
+
+Arrows point from **winner to loser**; equal species tie.
+
+**5 species — all 10 distinct matchups**
+
+```mermaid
+flowchart LR
+    rock["Rock"]
+    scissors["Scissors"]
+    lizard["Lizard"]
+    paper["Paper"]
+    spock["Spock"]
+    rock --> scissors & lizard
+    scissors --> lizard & paper
+    lizard --> paper & spock
+    paper --> spock & rock
+    spock --> rock & scissors
+    style rock fill:#fed7aa,stroke:#334155,color:#111827
+    style paper fill:#bae6fd,stroke:#334155,color:#111827
+    style scissors fill:#fbcfe8,stroke:#334155,color:#111827
+```
+
+<details>
+<summary>15 species — complete graph of all 105 matchups</summary>
+
+Every node has seven outgoing arrows (wins) and seven incoming arrows (losses). The circular order above is a compact representation of these same 105 relationships.
+
+```mermaid
+flowchart LR
+    rock["Rock"]
+    fire["Fire"]
+    scissors["Scissors"]
+    snake["Snake"]
+    human["Human"]
+    tree["Tree"]
+    wolf["Wolf"]
+    sponge["Sponge"]
+    paper["Paper"]
+    air["Air"]
+    water["Water"]
+    dragon["Dragon"]
+    devil["Devil"]
+    lightning["Lightning"]
+    gun["Gun"]
+    rock --> fire & scissors & snake & human & tree & wolf & sponge
+    fire --> scissors & snake & human & tree & wolf & sponge & paper
+    scissors --> snake & human & tree & wolf & sponge & paper & air
+    snake --> human & tree & wolf & sponge & paper & air & water
+    human --> tree & wolf & sponge & paper & air & water & dragon
+    tree --> wolf & sponge & paper & air & water & dragon & devil
+    wolf --> sponge & paper & air & water & dragon & devil & lightning
+    sponge --> paper & air & water & dragon & devil & lightning & gun
+    paper --> air & water & dragon & devil & lightning & gun & rock
+    air --> water & dragon & devil & lightning & gun & rock & fire
+    water --> dragon & devil & lightning & gun & rock & fire & scissors
+    dragon --> devil & lightning & gun & rock & fire & scissors & snake
+    devil --> lightning & gun & rock & fire & scissors & snake & human
+    lightning --> gun & rock & fire & scissors & snake & human & tree
+    gun --> rock & fire & scissors & snake & human & tree & wolf
+    style rock fill:#fed7aa,stroke:#334155,color:#111827
+    style paper fill:#bae6fd,stroke:#334155,color:#111827
+    style scissors fill:#fbcfe8,stroke:#334155,color:#111827
+```
+
+</details>
+
+To run **100 trials per combination**, 400 total, with a **60,000-step limit** and fresh seeds that are distinct across the entire suite:
+
+```sh
+.venv/bin/python -m scripts.run_extended_batch --runs 100 --max-steps 60000
+```
+
+Defaults are 150 agents per species in RPSLS, 100 in RPS-15 and rectangular clusters. Elimination stops at fixation or the limit; conversion retains the full window, including any post-fixation tail. Use `--layout random` for random placement or `--master-seed INTEGER` to reproduce the schedule. Two cells run concurrently by default, each using three NetLogo workspaces and up to 4 GB of heap; `--jobs` and `--threads` adjust concurrency.
+
+The ignored `runs/extended-suite-TIMESTAMP/` folder retains seeds, model/code snapshots and hashes, BehaviorSpace tables and all three CSVs per trial. `progress.json` reports completed exports. On completion, `analysis/SUMMARY.md`, `SUMMARY.es.md`, `suite-summary.json` and PNG/PDF comparisons are generated; each cell also has its metrics and plots.
+
+The summary records the **entire extinction order**, first and second losers, observed or inferred winners, coexistence, diversity and descriptive spectral peaks from the final window without new extinctions. Ties are retained and unobserved extinctions remain censored. Each rank has frequencies over all trials and over observed untied outcomes, marginal Wilson intervals and exploratory comparisons with **1/5 or 1/15**; the eight comparisons receive Holm adjustment. Sparse expected counts use a multinomial Monte Carlo test. Fixed cluster assignments can break spatial symmetry: these references are hypotheses to test rather than guaranteed probabilities. First and second losers are dependent; uniform marginal frequencies do not imply a uniform second loser conditional on the first.
+
+Regenerate the summary without rerunning simulations:
+
+```sh
+.venv/bin/python -m analysis.analyze_extended_batch runs/extended-suite-TIMESTAMP
+```
 
 **Why build this in NetLogo?**
 

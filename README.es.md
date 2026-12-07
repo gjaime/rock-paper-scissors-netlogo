@@ -25,7 +25,7 @@ En las variantes extendidas, `agents-per-species` controla la población inicial
 
 Setup congela la semilla, poblaciones, reglas y distribución. **New seed and setup** utiliza una nueva semilla; **Save run CSV** guarda todas las poblaciones, contadores y configuración inicial en `runs/`, con timestamp y sufijo `rpsls` o `rps15`. La configuración incluye las reglas de dominancia, colores, figuras, límites de los clusters, densidad y separación mínima medida. Conserva `models/` junto a los archivos del modelo.
 
-Con más de tres especies, **la primera extinción no determina en general al ganador final**. Solo se infiere un ganador definitivo cuando una especie superviviente vence a todas las demás; en otro caso el resultado sigue sin resolver. Se registran todas las primeras extinciones si coinciden en el mismo paso. La corrida interactiva termina al quedar una especie o alcanzar `max-steps` (30,000 por defecto); `go-for-horizon` continúa hasta el límite exacto y `go-for-outcome` permite detenerse cuando el ganador ya se puede deducir.
+Con más de tres especies, **la primera extinción no determina en general al ganador final**. Solo se infiere un ganador definitivo cuando una especie superviviente vence a todas las demás; en otro caso el resultado sigue sin resolver. Se registran todas las primeras extinciones si coinciden en el mismo paso. La corrida interactiva termina al quedar una especie o alcanzar `max-steps` (60,000 por defecto); `go-for-horizon` continúa hasta el límite exacto y `go-for-outcome` permite detenerse cuando el ganador ya se puede deducir.
 
 Los datos extendidos tienen un analizador que reconoce todas sus especies:
 
@@ -34,7 +34,92 @@ Los datos extendidos tienen un analizador que reconoce todas sus especies:
   --output runs/analysis/rps15-example
 ```
 
-Valida la trayectoria contra la configuración guardada y genera curvas de población, un mapa de fracciones por especie y un resumen JSON con primeras extinciones, fundamento del ganador y diversidad final. `scripts.run_batch` y las herramientas de ajustes/oscilaciones de tres especies descritas abajo siguen dirigidos al modelo clásico. Los lotes extendidos requieren su propia configuración experimental; abrir una variante no inicia un lote.
+Valida la trayectoria contra la configuración guardada y genera curvas de población, un mapa de fracciones por especie y un resumen JSON con primeras extinciones, fundamento del ganador y diversidad final. `scripts.run_batch` y las herramientas de ajustes/oscilaciones de tres especies descritas abajo siguen dirigidos al modelo clásico.
+
+**Diagramas de dominancia de las variantes extendidas**
+
+Las flechas van del **ganador al perdedor**; dos agentes de la misma especie empatan.
+
+**5 especies — 10 enfrentamientos distintos**
+
+```mermaid
+flowchart LR
+    rock["Piedra"]
+    scissors["Tijera"]
+    lizard["Lagarto"]
+    paper["Papel"]
+    spock["Spock"]
+    rock --> scissors & lizard
+    scissors --> lizard & paper
+    lizard --> paper & spock
+    paper --> spock & rock
+    spock --> rock & scissors
+    style rock fill:#fed7aa,stroke:#334155,color:#111827
+    style paper fill:#bae6fd,stroke:#334155,color:#111827
+    style scissors fill:#fbcfe8,stroke:#334155,color:#111827
+```
+
+<details>
+<summary>15 especies — grafo completo de los 105 enfrentamientos</summary>
+
+Cada nodo tiene siete flechas salientes (victorias) y siete entrantes (derrotas). El orden circular descrito arriba comprime estas mismas 105 relaciones.
+
+```mermaid
+flowchart LR
+    rock["Piedra"]
+    fire["Fuego"]
+    scissors["Tijera"]
+    snake["Serpiente"]
+    human["Humano"]
+    tree["Árbol"]
+    wolf["Lobo"]
+    sponge["Esponja"]
+    paper["Papel"]
+    air["Aire"]
+    water["Agua"]
+    dragon["Dragón"]
+    devil["Diablo"]
+    lightning["Rayo"]
+    gun["Pistola"]
+    rock --> fire & scissors & snake & human & tree & wolf & sponge
+    fire --> scissors & snake & human & tree & wolf & sponge & paper
+    scissors --> snake & human & tree & wolf & sponge & paper & air
+    snake --> human & tree & wolf & sponge & paper & air & water
+    human --> tree & wolf & sponge & paper & air & water & dragon
+    tree --> wolf & sponge & paper & air & water & dragon & devil
+    wolf --> sponge & paper & air & water & dragon & devil & lightning
+    sponge --> paper & air & water & dragon & devil & lightning & gun
+    paper --> air & water & dragon & devil & lightning & gun & rock
+    air --> water & dragon & devil & lightning & gun & rock & fire
+    water --> dragon & devil & lightning & gun & rock & fire & scissors
+    dragon --> devil & lightning & gun & rock & fire & scissors & snake
+    devil --> lightning & gun & rock & fire & scissors & snake & human
+    lightning --> gun & rock & fire & scissors & snake & human & tree
+    gun --> rock & fire & scissors & snake & human & tree & wolf
+    style rock fill:#fed7aa,stroke:#334155,color:#111827
+    style paper fill:#bae6fd,stroke:#334155,color:#111827
+    style scissors fill:#fbcfe8,stroke:#334155,color:#111827
+```
+
+</details>
+
+Para ejecutar **100 corridas por combinación**, 400 en total, hasta **60,000 pasos**, con nuevas semillas distintas en toda la suite:
+
+```sh
+.venv/bin/python -m scripts.run_extended_batch --runs 100 --max-steps 60000
+```
+
+Se utilizan 150 agentes por especie en RPSLS, 100 en RPS-15 y clusters rectangulares por defecto. Aniquilación termina en fijación o al límite; conversión conserva la ventana completa, incluso tras fijación. `--layout random` cambia la distribución; `--master-seed ENTERO` reproduce el calendario de semillas. Por defecto se ejecutan dos combinaciones simultáneas, con tres espacios de trabajo de NetLogo y hasta 4 GB de heap por combinación; `--jobs` y `--threads` permiten ajustar la concurrencia.
+
+La carpeta ignorada `runs/extended-suite-TIMESTAMP/` conserva calendario de semillas, snapshots y hashes de código/modelos, tablas BehaviorSpace y los tres CSV de cada corrida. `progress.json` indica exportaciones completas. Al terminar se generan `analysis/SUMMARY.es.md`, `SUMMARY.md`, `suite-summary.json` y gráficas PNG/PDF; cada combinación añade sus métricas y curvas.
+
+El resumen registra **todo el orden de extinción**, primer y segundo perdedor, ganador observado o deducido, coexistencia, diversidad y picos espectrales descriptivos de la última ventana sin nuevas extinciones. Los empates no se ordenan arbitrariamente y las extinciones no observadas se conservan como censura. Para cada posición se guardan frecuencias sobre todos los ensayos y sobre los resultados observados sin empate, intervalos marginales de Wilson y comparaciones exploratorias con **1/5 o 1/15**; los ocho contrastes se ajustan con Holm. Se usa Monte Carlo multinomial cuando los conteos esperados son pequeños. La asignación fija de clusters puede romper la simetría espacial: estas referencias son hipótesis a contrastar, no probabilidades garantizadas. El primer y segundo perdedor están relacionados; una marginal uniforme no implica que el segundo sea uniforme condicionado al primero.
+
+Para regenerar el resumen sin volver a simular:
+
+```sh
+.venv/bin/python -m analysis.analyze_extended_batch runs/extended-suite-TIMESTAMP
+```
 
 **¿Por qué construirlo en NetLogo?**
 
